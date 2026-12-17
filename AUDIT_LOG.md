@@ -1,0 +1,69 @@
+# AUDIT_LOG.md
+
+**Project:** The Tribunal (`TheTribunal_VaibhavVerma`)  
+**Repository:** https://github.com/imVVerma/TheTribunal_VaibhavVerma.git  
+**Coding Agent:** Antigravity (note: confirm instructor acceptance vs. OpenCode; all plans, prompts, decisions, and verification outputs are recorded here so the audit trail lives inside the repository)
+
+## Purpose
+
+This file preserves the engineering audit trail linking **Intent → Specification → Context → Plan → Execution → Verification → Audit trail** across every meaningful build turn.
+
+### Rules for every turn
+1. Commit before starting a new agent build turn (`git status` clean, clear commit message explaining what changed and why).
+2. Log each meaningful turn below using the entry template.
+3. Record exact commands/tests executed and observed pass/fail output—never claim verification without evidence.
+4. Keep secrets, API keys, and credentials out of this log.
+5. Update `BUDGET.md` whenever model runs or paid API calls occur.
+
+---
+
+## Session / Turn Log
+
+### Turn 001 — Foundation Audit & Repository Initialization
+- **Date:** 2026-12-17
+- **Agent / Tool:** Antigravity (planning & documentation setup; no application code written)
+- **Workflow stages covered:** Intent, Specification, Context, Plan, Audit trail
+- **Goal:** Review course materials and existing foundation documents, initialize a clean flat Git repository connected to GitHub, and add missing repository-check artifacts (`README.md`, `AUDIT_LOG.md`, `.gitignore`).
+- **Inputs reviewed:**
+  - `Agentic AI_Course_Outline.md`
+  - `The Tribunal.txt`
+  - `The Tribunal_ the Jon Snow case asset pack.docx` (`TRB-JS-001`)
+  - Classroom slides (`The Tribunal: definition of done`, `The anatomy of an agentic workflow`)
+  - Foundation bundle (`AGENTS.md`, `SPEC.md`, `CONTEXT.md`, `ARCHITECTURE.md`, `DESIGN.md`, `BUDGET.md`)
+- **Files created / updated:**
+  - Flattened foundation docs into repository root: `AGENTS.md`, `SPEC.md`, `CONTEXT.md`, `ARCHITECTURE.md`, `DESIGN.md`, `BUDGET.md`
+  - Created `README.md`
+  - Created `AUDIT_LOG.md`
+  - Created `.gitignore`
+  - Updated `AGENTS.md` and `CONTEXT.md` with repository URL, audit-log workflow rules, and milestone split (majority complete by Dec 22 checkpoint; polish/live eval/deployment verification by Dec 24 final)
+- **Key decisions recorded:**
+  - Remote repository: `https://github.com/imVVerma/TheTribunal_VaibhavVerma.git`
+  - Target delivery split: build majority of core application by Dec 22 (12:00) checkpoint; reserve Dec 22–24 for polish, live mode-comparison runs, `BUDGET.md` updates, and final deployment verification.
+  - Primary coding agent: Antigravity (pending instructor confirmation vs. OpenCode; `AUDIT_LOG.md` maintained in-repo to satisfy the agent-work record requirement).
+  - Provider/models & falsifiable hypothesis thresholds remain open until models are selected.
+- **Verification run:**
+  - Verified remote connectivity via `git ls-remote https://github.com/imVVerma/TheTribunal_VaibhavVerma.git` (empty repository confirmed).
+  - Verified clean initial commit in local `main` branch (`git status`, `git log -1`).
+- **Open items for next turn:**
+  - Confirm OpenCode vs. Antigravity policy with instructor.
+  - Settle falsifiable hypothesis thresholds (`SPEC.md` §10) and model/provider selection once available.
+  - Turn 002: Extract `TRB-JS-001` case and role-profile data from the asset pack and scaffold backend + frontend + tests.
+
+---
+
+## Entry Template (Copy for New Turns)
+
+```markdown
+### Turn XXX — <Short Title>
+- **Date:** YYYY-MM-DD
+- **Agent / Tool:** <Antigravity / OpenCode / Manual>
+- **Workflow stages covered:** <Intent / Specification / Context / Plan / Execution / Verification / Audit trail>
+- **Pre-turn commit:** <commit hash or "clean working tree">
+- **Goal / Prompt summary:** <1–3 sentences on what was asked and why>
+- **Plan:** <Files expected to change and verification plan>
+- **Files changed:** <List of files created/modified/deleted>
+- **Verification run:** <Exact commands/tests run and observed pass/fail results>
+- **Unverified / limitations:** <Anything not yet tested or deferred>
+- **Decisions / Spec updates:** <Any updates to SPEC.md, CONTEXT.md, ARCHITECTURE.md, or BUDGET.md>
+- **Post-turn commit:** <commit hash and summary>
+```
