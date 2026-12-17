@@ -3,7 +3,7 @@
 **Author:** Vaibhav Verma  
 **Course:** Agentic Software Engineering (Plaksha University, Winter Term, Dec 2026)  
 **Repository:** https://github.com/imVVerma/TheTribunal_VaibhavVerma.git  
-**Status:** Foundation & Specification Phase (no application code implemented yet)
+**Status:** Turn 002 Scaffolded (`data/`, `backend/`, `frontend/`, initial schema & case-loading tests passing)
 
 The Tribunal is a web application in which seven independent language-model role executions (four advocates and three judges) examine a structured charge sheet through a defined workflow, while the human user makes and records the final judgment.
 
@@ -39,7 +39,25 @@ The Tribunal is a web application in which seven independent language-model role
 
 ## Repository Status & Setup
 
-> **Note:** Application source code (`backend/`, `frontend/`), database migrations, and automated test suites have not been scaffolded yet. Setup, test, and deployment instructions will be added here as each component is implemented and verified.
-
-- **Planned stack:** React + TypeScript + Vite (frontend), Python + FastAPI (backend), PostgreSQL (persistence).
+- **Stack:** React + TypeScript + Vite (`frontend/`), Python + FastAPI + Pydantic (`backend/`), version-controlled case & role profile data (`data/`). PostgreSQL persistence, auth, and 7-role orchestration are scheduled for Turns 003–005.
 - **Live deployment URL:** *Pending deployment.*
+
+### Local Development & Tests
+
+**Backend (`backend/`):**
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\pip.exe install -r requirements.txt
+.\.venv\Scripts\pytest.exe -v
+.\.venv\Scripts\uvicorn.exe app.main:app --reload
+```
+
+**Frontend (`frontend/`):**
+```powershell
+cd frontend
+npm install
+npm test
+npm run build
+npm run dev
+```

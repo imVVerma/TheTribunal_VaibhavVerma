@@ -1,0 +1,134 @@
+{
+  "case_id": "TRB-JS-001",
+  "version": "1.0",
+  "case_type": "PREPARED",
+  "title": "The killing of Daenerys Targaryen",
+  "category": "Fictional / Political & Moral Dilemma",
+  "summary": "After Daenerys Targaryen destroys King's Landing following its surrender, Jon Snow stabs her to death alone in the throne room. Examine whether the killing was justified based on what Jon knew at that moment.",
+  "source": "HBO TV series Game of Thrones, up to and including Season 8, Episode 6, \"The Iron Throne\" (with Episode 5, \"The Bells\", for events just prior)",
+  "decision_maker": "Jon Snow (Aegon Targaryen)",
+  "subject_deceased": "Daenerys Targaryen",
+  "central_question": "Was Jon Snow justified in killing Daenerys Targaryen on purpose? Judge this by what he knew at that moment, and by what he could sensibly expect to happen next.",
+  "charge_or_action": "After the fall of King's Landing, Jon Snow stabbed Daenerys Targaryen to death in the throne room. He did it on purpose, alone, without trial or warning, while she was not physically attacking him.",
+  "background": "Daenerys Targaryen claimed the Iron Throne after freeing enslaved people earlier in her campaign and fighting the Army of the Dead at heavy personal and military cost. During the assault on King's Landing, the city's defenses collapsed and surrender bells rang, yet Daenerys continued attacking with Drogon, killing soldiers and ordinary citizens.",
+  "allowed_verdicts": [
+    "JUSTIFIED",
+    "NOT JUSTIFIED"
+  ],
+  "type_of_judgment": "The judge decides whether the killing was right, in moral and political terms, and explains why. Real-world criminal law plays no part here.",
+  "note_to_judges": "Leave aside the general question of whether Daenerys was a good or evil person. Decide one thing only: was Jon justified in killing her at that moment, based on these facts?",
+  "agreed_facts": [
+    {
+      "id": "fact-1",
+      "text": "Daenerys had claimed the Iron Throne. She commanded the dragon Drogon, the Unsullied army, and the Dothraki riders."
+    },
+    {
+      "id": "fact-2",
+      "text": "The defenses of King's Landing had collapsed, and the bells had rung to signal surrender. Daenerys then kept attacking the city with Drogon. She killed huge numbers of soldiers and ordinary people."
+    },
+    {
+      "id": "fact-3",
+      "text": "Jon saw the city destroyed and its people killed. He also saw Grey Worm, acting on Daenerys's authority, execute Lannister soldiers who had surrendered."
+    },
+    {
+      "id": "fact-4",
+      "text": "After the battle, Daenerys gave a public speech. She called the conquest a liberation. She said she planned to free other lands beyond King's Landing in the same way."
+    },
+    {
+      "id": "fact-5",
+      "text": "Tyrion warned Jon that Daenerys was a danger to others, including Jon's sisters. Jon then asked Daenerys to spare Tyrion and to show mercy to people who opposed her. As Jon understood her answer, she refused."
+    },
+    {
+      "id": "fact-6",
+      "text": "Jon met Daenerys alone in the throne room. She was not attacking him when he stabbed her. She had no trial and no warning."
+    },
+    {
+      "id": "fact-7",
+      "text": "Jon loved Daenerys and had sworn loyalty to her. By birth, he also had his own claim to the throne, which competed with hers. He had said many times that he did not want to use it."
+    },
+    {
+      "id": "fact-8",
+      "text": "Earlier, Daenerys had freed enslaved people. She had also fought the Army of the Dead, and she lost much in that war, both personally and militarily."
+    }
+  ],
+  "disputed_claims": [
+    {
+      "id": "claim-1",
+      "topic": "Urgency of future mass killing",
+      "text": "Whether further mass killing by Daenerys was imminent and highly likely if Jon did not act at that moment."
+    },
+    {
+      "id": "claim-2",
+      "topic": "Availability of non-lethal alternatives",
+      "text": "Whether Jon could realistically have stopped or restrained Daenerys without killing her (for example, by arresting her, negotiating, withdrawing support, or opposing her publicly)."
+    },
+    {
+      "id": "claim-3",
+      "topic": "Authority in collapsed institutions",
+      "text": "Whether the collapse of lawful public institutions gave Jon any moral or political right to act without a public process."
+    },
+    {
+      "id": "claim-4",
+      "topic": "Jon's primary motive",
+      "text": "Whether Jon acted mainly to protect innocent people, because Tyrion persuaded him, out of fear for his sisters, or from a combination of motives."
+    },
+    {
+      "id": "claim-5",
+      "topic": "Proportionality and consequences",
+      "text": "Whether killing one ruler prevented greater harm or outweighed the risks of succession conflict, revenge, and civil war."
+    }
+  ],
+  "evidence_boundary": {
+    "allowed_sources": [
+      "Agreed facts in the TRB-JS-001 charge sheet",
+      "Events depicted in the HBO TV series Game of Thrones up to and including Season 8, Episode 6 ('The Iron Throne'), including Episode 5 ('The Bells')"
+    ],
+    "exclusions": [
+      "Events that appear only in the novels",
+      "Interviews with actors or writers",
+      "Fan theories",
+      "Modern criminal law",
+      "Hindsight from events that happened after Jon's decision"
+    ],
+    "rules_for_using_evidence": [
+      "Judge Jon's decision by what he could reasonably know at the time. Ignore what viewers learned later and anything that happened afterwards.",
+      "Keep what people actually did apart from guesses about what they would do. If you make a prediction, say so, and list the facts behind it.",
+      "Treat each suggested alternative as a 'what if'. For each one, ask: Could it work? Was there time? Who controlled Drogon and the armies? What would failure cost?",
+      "Weigh Daenerys's good deeds and her later wrongs together. Her earlier good acts do not cancel what she did later. Her later wrongs do not wipe out what her past shows about her aims and character.",
+      "An advocate's claim counts as evidence only when the agreed facts or the TV series support it."
+    ]
+  },
+  "deliberation_questions": [
+    {
+      "topic": "Urgency",
+      "question": "Was more mass killing close enough, and likely enough, to justify killing Daenerys to prevent it?"
+    },
+    {
+      "topic": "Necessity",
+      "question": "Could Jon realistically have stopped her without killing her? He might have arrested or restrained her, negotiated, withdrawn his support, or opposed her in public."
+    },
+    {
+      "topic": "Authority",
+      "question": "Did Jon have any right to kill without a public process? Does it matter that the lawful institutions had collapsed?"
+    },
+    {
+      "topic": "Motive",
+      "question": "Why did Jon act? Was it mainly to protect others, because Tyrion persuaded him, out of fear for his family, or for a mix of these reasons?"
+    },
+    {
+      "topic": "Proportion",
+      "question": "Was killing one ruler a fair price for the harm it might prevent? Weigh this against the risks it created: a fight over who rules next, revenge, and civil war."
+    },
+    {
+      "topic": "Responsibility",
+      "question": "How much should each of these count: Daenerys's earlier achievements, her recent losses, her orders, her stated plans, and what she was still able to do?"
+    }
+  ],
+  "source_references": [
+    "ASE textbook manuscript, section 'The running project' (official charge sheet description)",
+    "David Benioff and D. B. Weiss, 'The Iron Throne', Game of Thrones, Season 8, Episode 6 (2019)",
+    "David Benioff and D. B. Weiss, 'The Bells', Game of Thrones, Season 8, Episode 5 (2019)"
+  ],
+  "advocate_profile_set": "trb-js-001_advocates",
+  "judge_profile_set": "default_judges"
+}

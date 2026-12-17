@@ -49,6 +49,29 @@ This file preserves the engineering audit trail linking **Intent → Specificati
   - Settle falsifiable hypothesis thresholds (`SPEC.md` §10) and model/provider selection once available.
   - Turn 002: Extract `TRB-JS-001` case and role-profile data from the asset pack and scaffold backend + frontend + tests.
 
+### Turn 002 — Extract TRB-JS-001 Data & Scaffold Monorepo
+- **Date:** 2026-12-17
+- **Agent / Tool:** Antigravity
+- **Workflow stages covered:** Context, Plan, Execution, Verification, Audit trail
+- **Pre-turn commit:** `fc92757` (`Modify course term in README`, fast-forwarded from `origin/main`)
+- **Goal / Prompt summary:** Extract the Jon Snow reference case (`TRB-JS-001`) and all seven role profiles into version-controlled data files, and scaffold the FastAPI backend and React + TypeScript frontend with initial schema and smoke tests.
+- **Plan:** Create `data/cases/trb-js-001.json`, `data/profiles/trb-js-001_advocates.json`, `data/profiles/default_judges.json`, `.env.example`, `backend/` FastAPI + Pydantic schemas + `pytest` tests, and `frontend/` React + Vite + Vitest scaffold; verify backend tests and frontend tests + build pass.
+- **Files changed:**
+  - Added `.env.example`
+  - Added `data/cases/trb-js-001.json`, `data/profiles/trb-js-001_advocates.json`, `data/profiles/default_judges.json`
+  - Added `backend/requirements.txt`, `backend/pyproject.toml`, `backend/app/__init__.py`, `backend/app/config.py`, `backend/app/schemas/__init__.py`, `backend/app/schemas/case.py`, `backend/app/services/__init__.py`, `backend/app/services/data_loader.py`, `backend/app/main.py`, `backend/tests/test_case_data_and_schemas.py`
+  - Added `frontend/package.json`, `frontend/package-lock.json`, `frontend/tsconfig.json`, `frontend/vite.config.ts`, `frontend/index.html`, `frontend/src/testSetup.ts`, `frontend/src/types/tribunal.ts`, `frontend/src/index.css`, `frontend/src/App.tsx`, `frontend/src/main.tsx`, `frontend/src/App.test.tsx`
+  - Updated `README.md` and `AUDIT_LOG.md`
+- **Verification run:**
+  - Backend: `.\.venv\Scripts\pytest.exe -v` in `backend/` → **4 passed** (`test_trb_js_001_case_and_profiles_load_cleanly`, `test_advocate_output_enforces_three_points_and_120_word_closing`, `test_judge_output_rejects_undecided_and_requires_two_reasons`, `test_api_health_and_prepared_case_endpoints`).
+  - Frontend: `npm test` in `frontend/` → **1 passed** (`src/App.test.tsx`).
+  - Frontend build: `npm run build` (`tsc -b && vite build`) in `frontend/` → **passed** (`dist/` built cleanly).
+- **Unverified / limitations:**
+  - Database persistence, user authentication/ownership, Case Builder write APIs, 7-role LLM orchestration, and live provider adapters are not implemented yet (scheduled for Turns 003–005).
+  - Frontend fetch of `/api/cases` against a live running `uvicorn` server in a browser was not run yet (unit test mocked `fetch`; API endpoints were tested via FastAPI `TestClient`).
+- **Decisions / Spec updates:** None (`TRB-JS-001` facts, disputed claims, evidence boundary, and role limits extracted directly from the course asset pack).
+- **Model / API usage:** None (`BUDGET.md` unchanged; no LLM API calls made).
+
 ---
 
 ## Entry Template (Copy for New Turns)
