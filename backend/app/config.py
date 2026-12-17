@@ -17,6 +17,13 @@ class Settings(BaseSettings):
     invite_code: str = ""
     cors_origins: str = "http://localhost:5173"
     data_dir: Path = REPO_ROOT / "data"
+    max_sessions_per_user: int = 100
+
+    # Server-side provider credentials (never exposed in API responses)
+    openai_api_key: str = ""
+    anthropic_api_key: str = ""
+    gemini_api_key: str = ""
+    openrouter_api_key: str = ""
 
     model_config = SettingsConfigDict(
         env_file=".env",

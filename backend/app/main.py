@@ -11,6 +11,7 @@ from app.db import Base, SessionLocal, engine
 from app.models import entities as _models  # noqa: F401 - registers ORM models with Base.metadata
 from app.routers import auth as auth_router
 from app.routers import cases as cases_router
+from app.routers import models as models_router
 from app.routers import sessions as sessions_router
 from app.schemas.case import JudgeProfileSet
 from app.services.data_loader import get_judge_profile_set
@@ -46,6 +47,7 @@ app.add_middleware(
 
 app.include_router(auth_router.router)
 app.include_router(cases_router.router)
+app.include_router(models_router.router)
 app.include_router(sessions_router.router)
 
 

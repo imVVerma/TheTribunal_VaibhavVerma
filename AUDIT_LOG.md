@@ -124,6 +124,31 @@ This file preserves the engineering audit trail linking **Intent → Specificati
   - Editing a confirmed custom/copied case resets `is_confirmed=False` and bumps the minor version (`1.0` → `1.1`).
 - **Model / API usage:** None (`BUDGET.md` unchanged; no LLM API calls made).
 
+### Turn 005 — Core 7-Role Orchestrator, Validation Barriers, Mocked Providers & Audit APIs
+- **Date:** 2026-12-17
+- **Agent / Tool:** Antigravity
+- **Workflow stages covered:** Specification, Context, Plan, Execution, Verification, Audit trail
+- **Pre-turn commit:** `d7149be` (`Turn 004: Add Case Library, Case Builder CRUD, duplication, and validation`)
+- **Goal / Prompt summary:** Implement the server-controlled model catalogue, courtroom mode validator, versioned prompt builder with untrusted-content delimiting, provider adapter layer with deterministic mocked models, 7-role orchestrator with advocate/judge validation barriers, retry history preservation, human judgment recording, and audit trail endpoints.
+- **Plan:** Add `schemas/session.py`, `services/model_catalogue.py`, `services/prompts.py`, `services/providers.py`, `services/orchestrator.py`, `routers/models.py`, and full `routers/sessions.py`; verify all isolation, barrier, failure, prompt-injection, and ownership behaviors with `pytest`.
+- **Files changed:**
+  - Updated `backend/app/config.py` (added `max_sessions_per_user` and server-side provider key env fields)
+  - Added `backend/app/schemas/session.py`
+  - Added `backend/app/services/model_catalogue.py`, `backend/app/services/prompts.py`, `backend/app/services/providers.py`, `backend/app/services/orchestrator.py`
+  - Added `backend/app/routers/models.py` and expanded `backend/app/routers/sessions.py`
+  - Updated `backend/app/main.py` (wired `models.router`)
+  - Added `backend/tests/test_orchestrator_and_isolation.py`
+  - Updated `README.md` and `AUDIT_LOG.md`
+- **Verification run:**
+  - Backend: `.\.venv\Scripts\pytest.exe -v` in `backend/` → **19 passed** (6 new orchestrator/isolation/barrier/injection/retry/partial-failure tests + 13 prior tests).
+- **Unverified / limitations:**
+  - Live external LLM provider adapters (`openai`, `anthropic`, `gemini`, `openrouter`) are deferred until provider/model selection in Turn 008; current runs use `DeterministicMockProviderAdapter`.
+  - Frontend interactive UI (auth, Case Builder, mode selector, deliberation view, 3-judge comparison, human judgment, audit view) is scheduled for Turn 006.
+- **Decisions / Spec updates:**
+  - All 7 mock catalogue entries (`mock/advocate-alpha..delta`, `mock/judge-kant-lens..arendt-lens`) behave deterministically offline while enforcing the exact same Multi-Model (7 distinct identities) vs. Single-Model (1 identity, 7 calls) constraints.
+  - Advocate outputs injected into judge prompts are escaped for `<<<`/`>>>` delimiter breakouts and wrapped with explicit untrusted-material instructions.
+- **Model / API usage:** None (`BUDGET.md` unchanged; deterministic offline mock adapter only).
+
 ---
 
 ## Entry Template (Copy for New Turns)
