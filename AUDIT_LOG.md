@@ -171,6 +171,27 @@ This file preserves the engineering audit trail linking **Intent → Specificati
   - Judge cards lay out side-by-side in 3 columns on desktop (`> 960px`) and stack on narrower screens.
 - **Model / API usage:** None (`BUDGET.md` unchanged; no live LLM API calls).
 
+### Turn 007 — Pre-Checkpoint Verification & Documentation Polish
+- **Date:** 2026-12-18
+- **Agent / Tool:** Antigravity
+- **Workflow stages covered:** Verification, Audit trail
+- **Pre-turn commit:** `fb4cf59` (`Turn 006: Add full React + TypeScript frontend UI and tests`)
+- **Goal / Prompt summary:** Run full-stack verification across backend and frontend test suites, attempt live local browser end-to-end verification, and document verified API endpoints and checkpoint readiness in `README.md` and `AUDIT_LOG.md`.
+- **Plan:** Run `pytest`, `npm test`, and `npm run build`; configure configurable `VITE_API_TARGET` in `frontend/vite.config.ts`; test live local app in Chrome via browser subagent; clean up temporary artifacts and commit.
+- **Files changed:**
+  - Updated `frontend/vite.config.ts` (added `VITE_API_TARGET` env fallback to `http://localhost:8000`)
+  - Updated `README.md` and `AUDIT_LOG.md`
+- **Verification run:**
+  - Backend: `backend\.venv\Scripts\pytest.exe backend -v` → **19 passed** (`6.89s`).
+  - Frontend tests: `npm test` in `frontend/` → **2 passed** (`App.test.tsx`).
+  - Frontend build: `npm run build` (`tsc -b && vite build`) in `frontend/` → **passed** (`36 modules transformed`).
+  - Live Chrome browser E2E check (`http://localhost:5174` against temp backend `127.0.0.1:8001`): **Not executed** — Chrome DevTools remote debugging (`DevToolsActivePort`) was not active on the host Chrome instance. Temporary verification servers were shut down and `tribunal_e2e_verify.db` removed.
+- **Unverified / limitations:**
+  - Live browser UI click-through against the running FastAPI + Vite dev servers remains unverified by automated browser tooling (backend API endpoints and UI components were verified separately via FastAPI `TestClient` and Vitest).
+  - Live LLM provider adapters (`openai`, `anthropic`, `gemini`, `openrouter`), PostgreSQL live DB deployment, and `SPEC.md` §10 mode-comparison batch runs remain for Phase 2 (Turns 008–009).
+- **Decisions / Spec updates:** None.
+- **Model / API usage:** None (`BUDGET.md` unchanged; no live LLM API calls).
+
 ---
 
 ## Entry Template (Copy for New Turns)

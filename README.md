@@ -3,7 +3,7 @@
 **Author:** Vaibhav Verma  
 **Course:** Agentic Software Engineering (Plaksha University, Winter Term, Dec 2026)  
 **Repository:** https://github.com/imVVerma/TheTribunal_VaibhavVerma.git  
-**Status:** Turn 006 Complete (Full-stack MVP working with deterministic mock provider: 19 backend tests + 2 frontend UI tests + TypeScript/Vite build passing)
+**Status:** Turn 007 Checkpoint-Ready (Full-stack MVP with deterministic mock provider; 19 backend tests, 2 frontend UI tests, and TypeScript/Vite build passing)
 
 The Tribunal is a web application in which seven independent language-model role executions (four advocates and three judges) examine a structured charge sheet through a defined workflow, while the human user makes and records the final judgment.
 
@@ -62,3 +62,11 @@ npm test
 npm run build
 npm run dev
 ```
+
+### Verified API Endpoints
+
+- `GET /health`
+- `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
+- `GET /api/cases`, `POST /api/cases`, `GET /api/cases/{case_id}`, `PATCH /api/cases/{case_id}`, `POST /api/cases/{case_id}/duplicate`, `POST /api/cases/{case_id}/validate`, `GET /api/cases/{case_id}/advocates`
+- `GET /api/profiles/judges`, `GET /api/models`
+- `GET /api/sessions`, `POST /api/sessions`, `GET /api/sessions/{session_id}`, `POST /api/sessions/{session_id}/start`, `POST /api/sessions/{session_id}/agents/{role_key}/retry`, `POST /api/sessions/{session_id}/judgment`, `GET /api/sessions/{session_id}/audit`
