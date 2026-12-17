@@ -25,6 +25,7 @@ build/
 .vite/
 npm-debug.log*
 pnpm-debug.log*
+*.tsbuildinfo
 
 # Local databases & runtime artifacts
 *.db

@@ -72,6 +72,34 @@ This file preserves the engineering audit trail linking **Intent → Specificati
 - **Decisions / Spec updates:** None (`TRB-JS-001` facts, disputed claims, evidence boundary, and role limits extracted directly from the course asset pack).
 - **Model / API usage:** None (`BUDGET.md` unchanged; no LLM API calls made).
 
+### Turn 003 — Database Schema, Alembic Migrations, Auth & Ownership
+- **Date:** 2026-12-17
+- **Agent / Tool:** Antigravity
+- **Workflow stages covered:** Specification, Context, Plan, Execution, Verification, Audit trail
+- **Pre-turn commit:** `efacc13` (`Turn 002: Extract TRB-JS-001 data and scaffold backend/frontend`)
+- **Goal / Prompt summary:** Implement the relational data model, Alembic migrations, HTTP-only session authentication, optional invite-code guard, prepared-case DB seeding, and backend ownership checks.
+- **Plan:** Add SQLAlchemy ORM models (`users`, `user_sessions`, `cases`, `tribunal_sessions`, `agent_runs`, `agent_run_attempts`, `human_judgments`, `audit_events`, `usage_records`), initialize Alembic and generate the initial migration, implement scrypt password hashing + HMAC-hashed session cookies + `/api/auth/*` and `/api/sessions*` ownership-checked routes, and verify with `alembic upgrade head` and `pytest`.
+- **Files changed:**
+  - Updated `backend/requirements.txt` (added `alembic`)
+  - Added `backend/app/db.py`, `backend/app/models/__init__.py`, `backend/app/models/entities.py`
+  - Added `backend/alembic.ini`, `backend/alembic/env.py`, `backend/alembic/README`, `backend/alembic/script.py.mako`, `backend/alembic/versions/b578f32f002f_initial_schema.py`
+  - Added `backend/app/services/security.py`, `backend/app/services/seeder.py`
+  - Added `backend/app/schemas/auth.py`, `backend/app/dependencies/__init__.py`, `backend/app/dependencies/auth.py`
+  - Added `backend/app/routers/__init__.py`, `backend/app/routers/auth.py`, `backend/app/routers/sessions.py`
+  - Updated `backend/app/main.py` (lifespan DB init/seeding + auth/sessions routers)
+  - Added `backend/tests/test_auth_and_ownership.py`
+  - Updated `.gitignore`, `README.md`, and `AUDIT_LOG.md`
+- **Verification run:**
+  - Alembic migration: `.\.venv\Scripts\alembic.exe revision --autogenerate -m "initial schema"` and `.\.venv\Scripts\alembic.exe upgrade head` against SQLite → **passed** (all 9 tables created cleanly).
+  - Backend: `.\.venv\Scripts\pytest.exe -v` in `backend/` → **10 passed** (6 new auth/seeding/ownership tests + 4 existing schema/case tests).
+- **Unverified / limitations:**
+  - PostgreSQL migration execution against a live Postgres server has not been run yet (verified against SQLite; `psycopg` driver not added yet until deployment target is selected).
+  - Case Builder CRUD (`POST /api/cases`, `PATCH`, `duplicate`, `validate`) and 7-role orchestration are scheduled for Turns 004–005.
+- **Decisions / Spec updates:**
+  - Authentication uses server-side `user_sessions` with HMAC-SHA256 hashed tokens and HTTP-only `SameSite=Lax` cookies (`tribunal_session`), plus optional `INVITE_CODE` gating via `.env`.
+  - Passwords are hashed with Python stdlib `hashlib.scrypt` (`n=16384, r=8, p=1`) and random 16-byte per-user salts.
+- **Model / API usage:** None (`BUDGET.md` unchanged; no LLM API calls made).
+
 ---
 
 ## Entry Template (Copy for New Turns)

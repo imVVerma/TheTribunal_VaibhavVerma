@@ -1,9 +1,16 @@
 """FastAPI application entrypoint for The Tribunal."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
+from app.db import Base, SessionLocal, engine
+from app.models import entities as _models  # noqa: F401 - registers ORM models with Base.metadata
+from app.routers import auth as auth_router
+from app.routers import sessions as sessions_router
 from app.schemas.case import AdvocateProfileSet, ChargeSheet, JudgeProfileSet
 from app.services.data_loader import (
     get_advocate_profile_set,
@@ -11,12 +18,26 @@ from app.services.data_loader import (
     get_prepared_case,
     list_prepared_cases,
 )
+from app.services.seeder import seed_prepared_cases
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Initialize schema in non-production environments and seed prepared cases."""
+    Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    try:
+        seed_prepared_cases(db)
+    finally:
+        db.close()
+    yield
 
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.1.0",
+    version="0.2.0",
     description="Backend API for The Tribunal multi-agent deliberation system.",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -26,6 +47,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(auth_router.router)
+app.include_router(sessions_router.router)
 
 
 @app.get("/health")
