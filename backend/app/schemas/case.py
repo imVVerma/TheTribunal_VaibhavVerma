@@ -1,5 +1,6 @@
 """Pydantic schemas for cases, role profiles, and validated agent outputs."""
 
+from datetime import datetime
 from enum import Enum
 from typing import Literal
 from pydantic import BaseModel, Field, field_validator
@@ -207,3 +208,81 @@ class JudgeOutput(BaseModel):
         if len(cleaned) < 2:
             raise ValueError("Judge output must include at least two non-empty reasons.")
         return cleaned
+
+
+class CaseCreateRequest(BaseModel):
+    """Guided Case Builder creation payload for user-authored cases."""
+
+    title: str = Field(..., min_length=3, max_length=250)
+    category: str = Field(default="Custom Case", min_length=2, max_length=150)
+    summary: str = Field(..., min_length=10, max_length=2000)
+    source: str = Field(default="User-submitted framing", min_length=3, max_length=500)
+    decision_maker: str = Field(..., min_length=2, max_length=200)
+    subject_deceased: str | None = Field(default=None, max_length=200)
+    central_question: str = Field(..., min_length=10, max_length=1500)
+    charge_or_action: str = Field(..., min_length=10, max_length=3000)
+    background: str = Field(..., min_length=10, max_length=5000)
+    type_of_judgment: str = Field(
+        default="Evaluate whether the decision was justified in moral and political terms based on the submitted charge sheet.",
+        min_length=5,
+        max_length=1000,
+    )
+    note_to_judges: str = Field(default="", max_length=1500)
+    agreed_facts: list[FactItem] = Field(..., min_length=1, max_length=50)
+    disputed_claims: list[ClaimItem] = Field(default_factory=list, max_length=50)
+    evidence_boundary: EvidenceBoundary
+    deliberation_questions: list[DeliberationQuestion] = Field(..., min_length=1, max_length=20)
+    source_references: list[str] = Field(default_factory=list, max_length=30)
+
+
+class CaseUpdateRequest(BaseModel):
+    """Partial update payload for user-created or customized cases."""
+
+    title: str | None = Field(default=None, min_length=3, max_length=250)
+    category: str | None = Field(default=None, min_length=2, max_length=150)
+    summary: str | None = Field(default=None, min_length=10, max_length=2000)
+    source: str | None = Field(default=None, min_length=3, max_length=500)
+    decision_maker: str | None = Field(default=None, min_length=2, max_length=200)
+    subject_deceased: str | None = Field(default=None, max_length=200)
+    central_question: str | None = Field(default=None, min_length=10, max_length=1500)
+    charge_or_action: str | None = Field(default=None, min_length=10, max_length=3000)
+    background: str | None = Field(default=None, min_length=10, max_length=5000)
+    type_of_judgment: str | None = Field(default=None, min_length=5, max_length=1000)
+    note_to_judges: str | None = Field(default=None, max_length=1500)
+    agreed_facts: list[FactItem] | None = Field(default=None, min_length=1, max_length=50)
+    disputed_claims: list[ClaimItem] | None = Field(default=None, max_length=50)
+    evidence_boundary: EvidenceBoundary | None = None
+    deliberation_questions: list[DeliberationQuestion] | None = Field(default=None, min_length=1, max_length=20)
+    source_references: list[str] | None = Field(default=None, max_length=30)
+
+
+class CaseValidateRequest(BaseModel):
+    """Optional confirmation flag when validating a charge sheet."""
+
+    confirm: bool = True
+
+
+class CaseValidationReport(BaseModel):
+    """Result of deterministic charge-sheet validation."""
+
+    case_id: str
+    valid: bool
+    is_confirmed: bool
+    errors: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    disclaimer: str = (
+        "Structural validation confirms completeness only; it does not independently verify "
+        "the factual truth of user-submitted claims."
+    )
+
+
+class CaseRecordOut(ChargeSheet):
+    """Full database-backed charge sheet response."""
+
+    id: str
+    owner_user_id: str | None = None
+    source_case_id: str | None = None
+    is_confirmed: bool
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+

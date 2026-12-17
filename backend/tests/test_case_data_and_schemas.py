@@ -1,9 +1,14 @@
 """Tests for TRB-JS-001 data extraction, schema validation, and API endpoints."""
 
+from collections.abc import Generator
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 import pytest
 from pydantic import ValidationError
+from sqlalchemy.orm import Session, sessionmaker
 
+from app.db import Base, create_app_engine, get_db
 from app.main import app
 from app.schemas.case import AdvocateOutput, AdvocateSide, JudgeOutput, JudgeVerdict
 from app.services.data_loader import (
@@ -12,9 +17,35 @@ from app.services.data_loader import (
     get_prepared_case,
     list_prepared_cases,
 )
+from app.services.seeder import seed_prepared_cases
 
 
-client = TestClient(app)
+@pytest.fixture()
+def seeded_client(tmp_path: Path) -> Generator[TestClient, None, None]:
+    db_file = tmp_path / "case_api_test.db"
+    test_engine = create_app_engine(f"sqlite:///{db_file}")
+    Base.metadata.create_all(bind=test_engine)
+    TestingSessionLocal = sessionmaker(
+        bind=test_engine, autoflush=False, autocommit=False, expire_on_commit=False
+    )
+
+    def override_get_db() -> Generator[Session, None, None]:
+        db = TestingSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    db = TestingSessionLocal()
+    seed_prepared_cases(db)
+    db.close()
+
+    try:
+        yield TestClient(app)
+    finally:
+        app.dependency_overrides.clear()
+        test_engine.dispose()
 
 
 def test_trb_js_001_case_and_profiles_load_cleanly() -> None:
@@ -118,26 +149,26 @@ def test_judge_output_rejects_undecided_and_requires_two_reasons() -> None:
         )
 
 
-def test_api_health_and_prepared_case_endpoints() -> None:
-    health = client.get("/health")
+def test_api_health_and_prepared_case_endpoints(seeded_client: TestClient) -> None:
+    health = seeded_client.get("/health")
     assert health.status_code == 200
     assert health.json()["status"] == "ok"
 
-    cases_resp = client.get("/api/cases")
+    cases_resp = seeded_client.get("/api/cases")
     assert cases_resp.status_code == 200
     assert any(c["case_id"] == "TRB-JS-001" for c in cases_resp.json())
 
-    case_resp = client.get("/api/cases/TRB-JS-001")
+    case_resp = seeded_client.get("/api/cases/TRB-JS-001")
     assert case_resp.status_code == 200
     assert case_resp.json()["decision_maker"] == "Jon Snow (Aegon Targaryen)"
 
-    adv_resp = client.get("/api/cases/TRB-JS-001/advocates")
+    adv_resp = seeded_client.get("/api/cases/TRB-JS-001/advocates")
     assert adv_resp.status_code == 200
     assert len(adv_resp.json()["advocates"]) == 4
 
-    judge_resp = client.get("/api/profiles/judges")
+    judge_resp = seeded_client.get("/api/profiles/judges")
     assert judge_resp.status_code == 200
     assert len(judge_resp.json()["judges"]) == 3
 
-    missing = client.get("/api/cases/NON-EXISTENT")
+    missing = seeded_client.get("/api/cases/NON-EXISTENT")
     assert missing.status_code == 404

@@ -100,6 +100,30 @@ This file preserves the engineering audit trail linking **Intent → Specificati
   - Passwords are hashed with Python stdlib `hashlib.scrypt` (`n=16384, r=8, p=1`) and random 16-byte per-user salts.
 - **Model / API usage:** None (`BUDGET.md` unchanged; no LLM API calls made).
 
+### Turn 004 — Case Library, Case Builder CRUD, Duplication & Validation
+- **Date:** 2026-12-17
+- **Agent / Tool:** Antigravity
+- **Workflow stages covered:** Specification, Context, Plan, Execution, Verification, Audit trail
+- **Pre-turn commit:** `01aa52f` (`Turn 003: Add DB schema, Alembic migrations, cookie auth, and ownership checks`)
+- **Goal / Prompt summary:** Implement database-backed Case Library listing, Case Builder creation/editing, canonical-preserving case duplication, deterministic charge-sheet validation with confirmation, and default generic advocate profiles for custom cases.
+- **Plan:** Add `data/profiles/generic_advocates.json`, `get_optional_current_user`, `CaseCreateRequest` / `CaseUpdateRequest` / `CaseValidationReport` schemas, `case_service.py`, `routers/cases.py`, and CRUD/ownership/validation tests; run full `pytest` suite.
+- **Files changed:**
+  - Added `data/profiles/generic_advocates.json`
+  - Updated `backend/app/dependencies/auth.py` (`get_optional_current_user`)
+  - Updated `backend/app/schemas/case.py` (`CaseCreateRequest`, `CaseUpdateRequest`, `CaseValidateRequest`, `CaseValidationReport`, `CaseRecordOut`)
+  - Added `backend/app/services/case_service.py`, `backend/app/routers/cases.py`
+  - Updated `backend/app/main.py` (wired `cases.router`)
+  - Updated `backend/tests/test_case_data_and_schemas.py` and added `backend/tests/test_cases_crud_and_validation.py`
+  - Updated `README.md` and `AUDIT_LOG.md`
+- **Verification run:**
+  - Backend: `.\.venv\Scripts\pytest.exe -v` in `backend/` → **13 passed** (covers prepared case listing, custom case CRUD + version bumping, validation overlap detection, canonical immutability, duplication ownership isolation, and all prior auth/schema tests).
+- **Unverified / limitations:**
+  - Frontend Case Builder UI and 7-role orchestration engine are not implemented yet (scheduled for Turns 005–006).
+- **Decisions / Spec updates:**
+  - User-authored cases default to `generic_advocates` (`data/profiles/generic_advocates.json`) and `default_judges` so custom cases can run immediately through the 7-role workflow without custom persona authoring.
+  - Editing a confirmed custom/copied case resets `is_confirmed=False` and bumps the minor version (`1.0` → `1.1`).
+- **Model / API usage:** None (`BUDGET.md` unchanged; no LLM API calls made).
+
 ---
 
 ## Entry Template (Copy for New Turns)

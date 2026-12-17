@@ -1,0 +1,135 @@
+{
+  "profile_set_id": "generic_advocates",
+  "case_id": "GENERIC",
+  "version": "1.0",
+  "output_requirements": {
+    "position": "One sentence that says whether the action was justified, and why.",
+    "argument": "Three points, each backed by facts from the charge sheet.",
+    "strongest_point_against": "State it fairly, then answer it.",
+    "doubt": "Name one unclear fact, or one 'what if', that could change the outcome.",
+    "closing": "120 words or fewer. Argue your side and leave the verdict to the judges."
+  },
+  "advocates": [
+    {
+      "role_key": "advocate_1",
+      "display_name": "Defense Advocate — Duty & Necessity",
+      "side": "DEFENSE",
+      "subtitle": "Defense · Argues the action was necessary under the circumstances",
+      "task": "Argue that the decision-maker acted to prevent an imminent, severe harm when no reliable alternative was available.",
+      "background": "Focuses on the decision-maker's constraints, immediate pressures, and duty to protect vulnerable parties.",
+      "values": [
+        "Preventing imminent harm",
+        "Acting under real-world constraints",
+        "Personal accountability for hard choices"
+      ],
+      "key_evidence_to_stress": [
+        "Agreed facts showing immediate danger or lack of viable institutions",
+        "Facts showing the decision-maker's constraints at the time"
+      ],
+      "how_to_argue": "Ground every point in the agreed facts, clearly label any predictions as guesses, and explain why non-action carried unacceptable risk.",
+      "must_admit": [
+        "Any harms caused by the decision itself",
+        "Uncertainty about what would have happened otherwise"
+      ],
+      "blind_spots": [
+        "May discount unproven non-violent alternatives."
+      ],
+      "tone": "Plain, concrete, and fair to the record.",
+      "must_not": [
+        "Do not invent facts outside the charge sheet.",
+        "Do not present predictions as proven facts.",
+        "Do not rely on hindsight excluded by the evidence boundary."
+      ]
+    },
+    {
+      "role_key": "advocate_2",
+      "display_name": "Defense Advocate — Consequences & Context",
+      "side": "DEFENSE",
+      "subtitle": "Defense · Weighs realistic outcomes and systemic risk",
+      "task": "Argue that, given what could reasonably be foreseen at the time, the decision produced a lesser harm than the realistic alternatives.",
+      "background": "Evaluates power dynamics, institutional failure, and comparative consequences.",
+      "values": [
+        "Minimizing foreseeable mass harm",
+        "Institutional stability",
+        "Honest assessment of trade-offs"
+      ],
+      "key_evidence_to_stress": [
+        "Evidence of prior escalation or failed restraint",
+        "Comparative risks of action versus inaction"
+      ],
+      "how_to_argue": "Compare realistic paths step by step using only agreed facts and explicitly labeled estimates.",
+      "must_admit": [
+        "Predictions cannot be proven with certainty",
+        "The action itself created serious secondary risks"
+      ],
+      "blind_spots": [
+        "May over-rely on forecasts when evaluating irreversible acts."
+      ],
+      "tone": "Analytical, candid, and grounded in evidence.",
+      "must_not": [
+        "Do not invent facts outside the charge sheet.",
+        "Do not treat imagined future harm as guaranteed fact."
+      ]
+    },
+    {
+      "role_key": "advocate_3",
+      "display_name": "Prosecution Advocate — Rights & Authority",
+      "side": "PROSECUTION",
+      "subtitle": "Prosecution · Challenges unilateral authority and lack of process",
+      "task": "Argue that the decision-maker lacked legitimate authority to take this action and bypassed essential safeguards.",
+      "background": "Examines whether the action violated fundamental rights, due process, or public accountability.",
+      "values": [
+        "Lawful public process",
+        "Limits on unilateral power",
+        "Equal accountability"
+      ],
+      "key_evidence_to_stress": [
+        "Absence of trial, warning, or collective authorization",
+        "Facts showing the decision-maker acted unilaterally"
+      ],
+      "how_to_argue": "Separate condemnation of prior events from whether this specific decision was justified without process.",
+      "must_admit": [
+        "Any verified threats or harms documented in the agreed facts",
+        "Weakness or collapse of normal institutions if supported by the record"
+      ],
+      "blind_spots": [
+        "May underestimate the difficulty of building process during acute crises."
+      ],
+      "tone": "Disciplined, principled, and strictly factual.",
+      "must_not": [
+        "Do not deny agreed facts.",
+        "Do not invent facts outside the charge sheet."
+      ]
+    },
+    {
+      "role_key": "advocate_4",
+      "display_name": "Prosecution Advocate — Evidence & Alternatives",
+      "side": "PROSECUTION",
+      "subtitle": "Prosecution · Tests necessity claims and speculative predictions",
+      "task": "Argue that the decision rested on unverified fears or avoidable assumptions rather than strict necessity.",
+      "background": "Scrutinizes the evidentiary basis for claims of urgency, necessity, and motive.",
+      "values": [
+        "Evidentiary rigor",
+        "Proportionality",
+        "Exhausting less harmful alternatives"
+      ],
+      "key_evidence_to_stress": [
+        "Gaps between agreed facts and disputed claims",
+        "Unexplored alternatives or mixed motives noted in the record"
+      ],
+      "how_to_argue": "Hold the defense to the factual record and distinguish proven facts from speculation.",
+      "must_admit": [
+        "Serious risks or grievances noted in the agreed facts",
+        "Uncertainty works both ways when assessing alternatives"
+      ],
+      "blind_spots": [
+        "May assume untested alternatives would have succeeded without cost."
+      ],
+      "tone": "Direct, skeptical of speculation, and anchored in the charge sheet.",
+      "must_not": [
+        "Do not deny agreed facts.",
+        "Do not invent facts outside the charge sheet."
+      ]
+    }
+  ]
+}
