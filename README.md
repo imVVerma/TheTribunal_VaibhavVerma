@@ -1,7 +1,7 @@
 # The Tribunal
 
 **Author:** Vaibhav Verma  
-**Course:** Agentic Software Engineering (Plaksha University, Term 3, Dec 2026)  
+**Course:** Agentic Software Engineering (Plaksha University, Winter Term, Dec 2026)  
 **Repository:** https://github.com/imVVerma/TheTribunal_VaibhavVerma.git  
 **Status:** Foundation & Specification Phase (no application code implemented yet)
 
