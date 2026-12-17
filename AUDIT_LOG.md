@@ -149,6 +149,28 @@ This file preserves the engineering audit trail linking **Intent → Specificati
   - Advocate outputs injected into judge prompts are escaped for `<<<`/`>>>` delimiter breakouts and wrapped with explicit untrusted-material instructions.
 - **Model / API usage:** None (`BUDGET.md` unchanged; deterministic offline mock adapter only).
 
+### Turn 006 — Full Interactive React + TypeScript Frontend UI
+- **Date:** 2026-12-17
+- **Agent / Tool:** Antigravity
+- **Workflow stages covered:** Specification, Context, Plan, Execution, Verification, Audit trail
+- **Pre-turn commit:** `47110d1` (`Turn 005: Add 7-role orchestrator, barriers, mock providers, judgment & audit APIs`)
+- **Goal / Prompt summary:** Build the complete React + TypeScript frontend covering authentication, Case Library, guided Case Builder, case customization, mode/model assignment, deliberation progress and validation barriers, separate 4-advocate & side-by-side 3-judge results, retry controls, personal human judgment, and inspectable audit view.
+- **Plan:** Expand `types/tribunal.ts`, add typed `api/client.ts` with cookie credentials, implement `AuthPanel`, `CaseLibraryView`, `CaseBuilderView`, `SessionsListView`, and `SessionDetailView`, style responsively in `index.css` per `DESIGN.md`, and verify with Vitest + `tsc -b && vite build`.
+- **Files changed:**
+  - Updated `frontend/src/types/tribunal.ts`, `frontend/src/App.tsx`, `frontend/src/index.css`, `frontend/src/App.test.tsx`
+  - Added `frontend/src/api/client.ts`
+  - Added `frontend/src/components/AuthPanel.tsx`, `frontend/src/components/CaseLibraryView.tsx`, `frontend/src/components/CaseBuilderView.tsx`, `frontend/src/components/SessionsListView.tsx`, `frontend/src/components/SessionDetailView.tsx`
+  - Updated `README.md` and `AUDIT_LOG.md`
+- **Verification run:**
+  - Frontend tests: `npm test` (`vitest run`) in `frontend/` → **2 passed** (`App.test.tsx`: verifies navigation, agreed facts vs. disputed claims separation, `<7` model Multi-Model Room blocking, separate judge rulings without combined verdict, no verdict rendered on failed/invalid judges, literal plain-text rendering of `<script>` text, and `UNDECIDED` human judgment).
+  - Frontend build: `npm run build` (`tsc -b && vite build`) in `frontend/` → **passed** (36 modules transformed, clean bundle).
+- **Unverified / limitations:**
+  - Live interactive browser click-through against running `uvicorn` + `vite` servers has not been performed yet (scheduled for Turn 007 pre-checkpoint verification).
+- **Decisions / Spec updates:**
+  - All model outputs and case strings render via React JSX text nodes (never raw HTML injection).
+  - Judge cards lay out side-by-side in 3 columns on desktop (`> 960px`) and stack on narrower screens.
+- **Model / API usage:** None (`BUDGET.md` unchanged; no live LLM API calls).
+
 ---
 
 ## Entry Template (Copy for New Turns)

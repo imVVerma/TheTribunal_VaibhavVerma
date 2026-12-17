@@ -1,37 +1,92 @@
-import { useEffect, useState } from "react";
-import type { ChargeSheet } from "./types/tribunal";
+import { useCallback, useEffect, useState } from "react";
+import { api, ApiError } from "./api/client";
+import { AuthPanel } from "./components/AuthPanel";
+import { CaseBuilderView } from "./components/CaseBuilderView";
+import { CaseLibraryView } from "./components/CaseLibraryView";
+import { SessionDetailView } from "./components/SessionDetailView";
+import { SessionsListView } from "./components/SessionsListView";
+import type {
+  ChargeSheet,
+  ModelCatalogueOut,
+  SessionDetailOut,
+  SessionSummary,
+  UserPublic,
+} from "./types/tribunal";
+
+type NavView = "cases" | "create" | "sessions" | "account";
 
 export function App() {
+  const [view, setView] = useState<NavView>("cases");
+  const [user, setUser] = useState<UserPublic | null>(null);
+
   const [cases, setCases] = useState<ChargeSheet[]>([]);
-  const [selectedCase, setSelectedCase] = useState<ChargeSheet | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [casesLoading, setCasesLoading] = useState(true);
+  const [casesError, setCasesError] = useState<string | null>(null);
+
+  const [catalogue, setCatalogue] = useState<ModelCatalogueOut | null>(null);
+
+  const [sessions, setSessions] = useState<SessionSummary[]>([]);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [sessionsError, setSessionsError] = useState<string | null>(null);
+  const [activeSession, setActiveSession] = useState<SessionDetailOut | null>(null);
+
+  const refreshCases = useCallback(async () => {
+    setCasesLoading(true);
+    setCasesError(null);
+    try {
+      const list = await api.listCases();
+      setCases(list);
+    } catch {
+      setCasesError("Backend API is unreachable. Start FastAPI on port 8000 to load cases.");
+    } finally {
+      setCasesLoading(false);
+    }
+  }, []);
+
+  const refreshSessions = useCallback(async () => {
+    setSessionsLoading(true);
+    setSessionsError(null);
+    try {
+      const list = await api.listSessions();
+      setSessions(list);
+    } catch (err) {
+      setSessionsError(err instanceof ApiError ? err.message : "Failed to load sessions.");
+    } finally {
+      setSessionsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    let active = true;
-    fetch("/api/cases")
-      .then((res) => {
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
-        return res.json() as Promise<ChargeSheet[]>;
-      })
-      .then((data) => {
-        if (!active) return;
-        setCases(data);
-        setSelectedCase(data[0] ?? null);
-        setLoading(false);
-      })
-      .catch(() => {
-        if (!active) return;
-        setError("Backend API is offline or unreachable. Start FastAPI on port 8000 to load prepared cases.");
-        setLoading(false);
-      });
+    api
+      .getMe()
+      .then((me) => setUser(me))
+      .catch(() => setUser(null));
+    api
+      .getModels()
+      .then(setCatalogue)
+      .catch(() => setCatalogue(null));
+    void refreshCases();
+  }, [refreshCases]);
 
-    return () => {
-      active = false;
-    };
-  }, []);
+  useEffect(() => {
+    if (user) {
+      void refreshCases();
+      void refreshSessions();
+    } else {
+      setSessions([]);
+      setActiveSession(null);
+    }
+  }, [user, refreshCases, refreshSessions]);
+
+  async function handleSelectSession(sessionId: string) {
+    try {
+      const detail = await api.getSession(sessionId);
+      setActiveSession(detail);
+      setView("sessions");
+    } catch (err) {
+      setSessionsError(err instanceof ApiError ? err.message : "Failed to open session.");
+    }
+  }
 
   return (
     <div className="page-shell">
@@ -42,21 +97,50 @@ export function App() {
             Structured multi-agent deliberation with separate judge rulings and final human judgment.
           </p>
         </div>
+
         <nav aria-label="Primary navigation">
           <ul className="nav-list">
             <li>
-              <button type="button" className="nav-pill" aria-current="page">
-                Explore cases
+              <button
+                type="button"
+                className="nav-pill"
+                aria-current={view === "cases" ? "page" : undefined}
+                onClick={() => setView("cases")}
+              >
+                Cases
               </button>
             </li>
             <li>
-              <button type="button" className="nav-pill" disabled title="Scheduled for Turn 004/006">
-                Create a case (Next)
+              <button
+                type="button"
+                className="nav-pill"
+                aria-current={view === "create" ? "page" : undefined}
+                onClick={() => setView("create")}
+              >
+                Create a case
               </button>
             </li>
             <li>
-              <button type="button" className="nav-pill" disabled title="Scheduled for Turn 003/006">
-                My sessions (Next)
+              <button
+                type="button"
+                className="nav-pill"
+                aria-current={view === "sessions" ? "page" : undefined}
+                onClick={() => {
+                  setActiveSession(null);
+                  setView("sessions");
+                }}
+              >
+                My sessions
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                className="nav-pill"
+                aria-current={view === "account" ? "page" : undefined}
+                onClick={() => setView("account")}
+              >
+                {user ? `Account (${user.display_name})` : "Account"}
               </button>
             </li>
           </ul>
@@ -64,88 +148,65 @@ export function App() {
       </header>
 
       <main>
-        <section aria-labelledby="entry-heading" className="grid-two">
-          <article className="card">
-            <h2 id="entry-heading">Explore prepared cases</h2>
-            <p>
-              Inspect a curated charge sheet, verify its agreed facts and evidence boundary, then choose
-              Multi-Model Room (7 distinct models) or Single-Model Courtroom (1 model, 7 separate calls).
-            </p>
-            {loading && <p>Loading prepared cases…</p>}
-            {error && (
-              <div className="notice" role="status">
-                {error}
-              </div>
-            )}
-            {!loading &&
-              cases.map((item) => (
-                <div key={item.case_id}>
-                  <span className="badge">{item.case_id}</span>
-                  <h3>{item.title}</h3>
-                  <p>{item.central_question}</p>
-                  <button
-                    type="button"
-                    className="nav-pill"
-                    onClick={() => setSelectedCase(item)}
-                  >
-                    Inspect charge sheet
-                  </button>
-                </div>
-              ))}
-          </article>
+        {view === "cases" && (
+          <CaseLibraryView
+            cases={cases}
+            loading={casesLoading}
+            loadError={casesError}
+            user={user}
+            catalogue={catalogue}
+            onCasesChanged={refreshCases}
+            onRequireAuth={() => setView("account")}
+            onSessionStarted={(session) => {
+              setActiveSession(session);
+              setView("sessions");
+              void refreshSessions();
+            }}
+          />
+        )}
 
-          <article className="card">
-            <h2>Courtroom invariants</h2>
-            <ul className="section-list">
-              <li>Four advocates argue independently without seeing one another&apos;s drafts.</li>
-              <li>Judges start only after all four advocate submissions pass validation.</li>
-              <li>Three judges rule independently and never see another judge&apos;s verdict.</li>
-              <li>Verdicts stay separate—never merged into a majority or average.</li>
-              <li>Your personal judgment (`JUSTIFIED`, `NOT JUSTIFIED`, or `UNDECIDED`) stays separate.</li>
-            </ul>
-          </article>
-        </section>
+        {view === "create" && (
+          <CaseBuilderView
+            user={user}
+            onRequireAuth={() => setView("account")}
+            onCaseCreatedAndConfirmed={async () => {
+              await refreshCases();
+              setView("cases");
+            }}
+          />
+        )}
 
-        {selectedCase && (
-          <section className="card" aria-labelledby="charge-sheet-heading">
-            <span className="badge">
-              {selectedCase.case_id} · v{selectedCase.version}
-            </span>
-            <h2 id="charge-sheet-heading">{selectedCase.title}</h2>
-            <p>
-              <strong>Central question:</strong> {selectedCase.central_question}
-            </p>
-            <p>
-              <strong>Decision-maker:</strong> {selectedCase.decision_maker}
-            </p>
-            <p>
-              <strong>Charge / action under review:</strong> {selectedCase.charge_or_action}
-            </p>
+        {view === "sessions" &&
+          (activeSession ? (
+            <SessionDetailView
+              session={activeSession}
+              onSessionUpdated={(updated) => {
+                setActiveSession(updated);
+                void refreshSessions();
+              }}
+              onBackToSessions={() => setActiveSession(null)}
+            />
+          ) : (
+            <SessionsListView
+              user={user}
+              sessions={sessions}
+              loading={sessionsLoading}
+              error={sessionsError}
+              onRequireAuth={() => setView("account")}
+              onSelectSession={(id) => void handleSelectSession(id)}
+            />
+          ))}
 
-            <h3>Agreed facts</h3>
-            <ul className="section-list">
-              {selectedCase.agreed_facts.map((fact) => (
-                <li key={fact.id}>{fact.text}</li>
-              ))}
-            </ul>
-
-            <h3>Disputed claims</h3>
-            <ul className="section-list">
-              {selectedCase.disputed_claims.map((claim) => (
-                <li key={claim.id}>
-                  <strong>{claim.topic}:</strong> {claim.text}
-                </li>
-              ))}
-            </ul>
-
-            <h3>Evidence boundary</h3>
-            <p>
-              <strong>Allowed:</strong> {selectedCase.evidence_boundary.allowed_sources.join("; ")}
-            </p>
-            <p>
-              <strong>Excluded:</strong> {selectedCase.evidence_boundary.exclusions.join("; ")}
-            </p>
-          </section>
+        {view === "account" && (
+          <AuthPanel
+            user={user}
+            onAuthChange={(nextUser) => {
+              setUser(nextUser);
+              if (nextUser) {
+                setView("cases");
+              }
+            }}
+          />
         )}
       </main>
     </div>

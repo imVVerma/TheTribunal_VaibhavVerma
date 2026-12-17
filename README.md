@@ -3,7 +3,7 @@
 **Author:** Vaibhav Verma  
 **Course:** Agentic Software Engineering (Plaksha University, Winter Term, Dec 2026)  
 **Repository:** https://github.com/imVVerma/TheTribunal_VaibhavVerma.git  
-**Status:** Turn 005 Complete (Backend API & 7-role orchestrator complete with deterministic mock provider; 19 backend tests passing; Frontend UI scheduled for Turn 006)
+**Status:** Turn 006 Complete (Full-stack MVP working with deterministic mock provider: 19 backend tests + 2 frontend UI tests + TypeScript/Vite build passing)
 
 The Tribunal is a web application in which seven independent language-model role executions (four advocates and three judges) examine a structured charge sheet through a defined workflow, while the human user makes and records the final judgment.
 
