@@ -464,6 +464,77 @@ select {
   margin: 0.25rem 0;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.filter-toolbar {
+  background: #f8fafc;
+  border: 1px solid #d5dde6;
+  border-radius: 8px;
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.filter-search-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.filter-meta-row {
+  align-items: center;
+}
+
+.card-actions {
+  margin-top: auto;
+  padding-top: 0.65rem;
+  border-top: 1px solid #e2e8f0;
+}
+
+.btn-link {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin-bottom: 0.5rem;
+  color: #1d4ed8;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-link:hover {
+  text-decoration: underline;
+}
+
+.central-question-callout {
+  background: #f8fafc;
+  border-left: 4px solid #1d4ed8;
+  border-radius: 0 6px 6px 0;
+  padding: 0.85rem 1rem;
+}
+
+.subpanel-facts-inner {
+  border-left: 4px solid #15803d;
+  padding-left: 0.85rem;
+}
+
+.subpanel-claims-inner {
+  border-left: 4px solid #b45309;
+  padding-left: 0.85rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     scroll-behavior: auto !important;

@@ -22,6 +22,8 @@ export function App() {
   const [cases, setCases] = useState<ChargeSheet[]>([]);
   const [casesLoading, setCasesLoading] = useState(true);
   const [casesError, setCasesError] = useState<string | null>(null);
+  const [selectedCaseId, setSelectedCaseId] = useState<string | null>(null);
+  const [editingCase, setEditingCase] = useState<ChargeSheet | null>(null);
 
   const [catalogue, setCatalogue] = useState<ModelCatalogueOut | null>(null);
 
@@ -75,6 +77,7 @@ export function App() {
     } else {
       setSessions([]);
       setActiveSession(null);
+      setEditingCase(null);
     }
   }, [user, refreshCases, refreshSessions]);
 
@@ -105,7 +108,10 @@ export function App() {
                 type="button"
                 className="nav-pill"
                 aria-current={view === "cases" ? "page" : undefined}
-                onClick={() => setView("cases")}
+                onClick={() => {
+                  setEditingCase(null);
+                  setView("cases");
+                }}
               >
                 Cases
               </button>
@@ -115,7 +121,10 @@ export function App() {
                 type="button"
                 className="nav-pill"
                 aria-current={view === "create" ? "page" : undefined}
-                onClick={() => setView("create")}
+                onClick={() => {
+                  setEditingCase(null);
+                  setView("create");
+                }}
               >
                 Create a case
               </button>
@@ -155,6 +164,12 @@ export function App() {
             loadError={casesError}
             user={user}
             catalogue={catalogue}
+            selectedCaseId={selectedCaseId}
+            onSelectCaseId={setSelectedCaseId}
+            onEditCase={(caseItem) => {
+              setEditingCase(caseItem);
+              setView("create");
+            }}
             onCasesChanged={refreshCases}
             onRequireAuth={() => setView("account")}
             onSessionStarted={(session) => {
@@ -168,9 +183,20 @@ export function App() {
         {view === "create" && (
           <CaseBuilderView
             user={user}
+            editingCase={editingCase}
+            onCancelEdit={() => {
+              const targetId = editingCase?.case_id ?? null;
+              setEditingCase(null);
+              if (targetId) {
+                setSelectedCaseId(targetId);
+              }
+              setView("cases");
+            }}
             onRequireAuth={() => setView("account")}
-            onCaseCreatedAndConfirmed={async () => {
+            onCaseSavedAndConfirmed={async (saved) => {
               await refreshCases();
+              setEditingCase(null);
+              setSelectedCaseId(saved.case_id);
               setView("cases");
             }}
           />

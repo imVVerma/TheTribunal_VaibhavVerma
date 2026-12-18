@@ -1,17 +1,40 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { api, ApiError } from "../api/client";
 import type { ChargeSheet, UserPublic } from "../types/tribunal";
 
 interface CaseBuilderViewProps {
   user: UserPublic | null;
+  editingCase?: ChargeSheet | null;
+  onCancelEdit?: () => void;
   onRequireAuth: () => void;
-  onCaseCreatedAndConfirmed: (created: ChargeSheet) => Promise<void>;
+  onCaseSavedAndConfirmed: (saved: ChargeSheet) => Promise<void>;
+}
+
+function formatFacts(caseItem: ChargeSheet | null | undefined): string {
+  if (!caseItem) return "";
+  return caseItem.agreed_facts.map((f) => f.text).join("\n");
+}
+
+function formatClaims(caseItem: ChargeSheet | null | undefined): string {
+  if (!caseItem) return "";
+  return caseItem.disputed_claims
+    .map((c) => (c.topic ? `${c.topic}: ${c.text}` : c.text))
+    .join("\n");
+}
+
+function formatQuestions(caseItem: ChargeSheet | null | undefined): string {
+  if (!caseItem) return "";
+  return caseItem.deliberation_questions
+    .map((q) => (q.topic ? `${q.topic}: ${q.question}` : q.question))
+    .join("\n");
 }
 
 export function CaseBuilderView({
   user,
+  editingCase = null,
+  onCancelEdit,
   onRequireAuth,
-  onCaseCreatedAndConfirmed,
+  onCaseSavedAndConfirmed,
 }: CaseBuilderViewProps) {
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("Historical / Leadership Decision");
@@ -32,11 +55,44 @@ export function CaseBuilderView({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    setError(null);
+    if (editingCase) {
+      setTitle(editingCase.title);
+      setCategory(editingCase.category);
+      setDecisionMaker(editingCase.decision_maker);
+      setCentralQuestion(editingCase.central_question);
+      setSummary(editingCase.summary);
+      setBackground(editingCase.background);
+      setChargeOrAction(editingCase.charge_or_action);
+      setAgreedFactsText(formatFacts(editingCase));
+      setDisputedClaimsText(formatClaims(editingCase));
+      setAllowedSourcesText(editingCase.evidence_boundary.allowed_sources.join("\n"));
+      setExclusionsText(editingCase.evidence_boundary.exclusions.join("\n"));
+      setQuestionsText(formatQuestions(editingCase));
+      setReferencesText(editingCase.source_references.join("\n"));
+    } else {
+      setTitle("");
+      setCategory("Historical / Leadership Decision");
+      setDecisionMaker("");
+      setCentralQuestion("");
+      setSummary("");
+      setBackground("");
+      setChargeOrAction("");
+      setAgreedFactsText("");
+      setDisputedClaimsText("");
+      setAllowedSourcesText("");
+      setExclusionsText("");
+      setQuestionsText("");
+      setReferencesText("");
+    }
+  }, [editingCase]);
+
   if (!user) {
     return (
       <section className="card">
-        <h2>Create a case</h2>
-        <p>Please sign in to create and save a custom charge sheet.</p>
+        <h2>{editingCase ? "Edit case draft" : "Create a case"}</h2>
+        <p>Please sign in to create or edit a custom charge sheet.</p>
         <button type="button" className="btn btn-primary" onClick={onRequireAuth}>
           Go to Account / Sign in
         </button>
@@ -83,39 +139,46 @@ export function CaseBuilderView({
     setSubmitting(true);
     setError(null);
 
-    try {
-      const created = await api.createCase({
-        title,
-        category,
-        summary,
-        source: "User-submitted framing",
-        decision_maker: decisionMaker,
-        central_question: centralQuestion,
-        charge_or_action: chargeOrAction,
-        background,
-        agreed_facts: agreedFacts,
-        disputed_claims: disputedClaims,
-        evidence_boundary: {
-          allowed_sources: allowedSources,
-          exclusions,
-          rules_for_using_evidence: [
-            "Separate agreed facts from guesses or contested claims.",
-          ],
-        },
-        deliberation_questions: deliberationQuestions,
-        source_references: parseLines(referencesText),
-      });
+    const payload = {
+      title,
+      category,
+      summary,
+      source: editingCase?.source ?? "User-submitted framing",
+      decision_maker: decisionMaker,
+      central_question: centralQuestion,
+      charge_or_action: chargeOrAction,
+      background,
+      agreed_facts: agreedFacts,
+      disputed_claims: disputedClaims,
+      evidence_boundary: {
+        allowed_sources: allowedSources,
+        exclusions,
+        rules_for_using_evidence:
+          editingCase?.evidence_boundary.rules_for_using_evidence.length
+            ? editingCase.evidence_boundary.rules_for_using_evidence
+            : ["Separate agreed facts from guesses or contested claims."],
+      },
+      deliberation_questions: deliberationQuestions,
+      source_references: parseLines(referencesText),
+    };
 
-      const validation = await api.validateCase(created.case_id, true);
+    try {
+      const saved = editingCase
+        ? await api.updateCase(editingCase.case_id, payload)
+        : await api.createCase(payload);
+
+      const validation = await api.validateCase(saved.case_id, true);
       if (!validation.valid) {
-        setError(`Saved as draft (${created.case_id}), but validation failed: ${validation.errors.join("; ")}`);
+        setError(
+          `Saved draft (${saved.case_id}), but validation failed: ${validation.errors.join("; ")}`
+        );
         setSubmitting(false);
         return;
       }
 
-      await onCaseCreatedAndConfirmed({ ...created, is_confirmed: true });
+      await onCaseSavedAndConfirmed({ ...saved, is_confirmed: true });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to create case.");
+      setError(err instanceof ApiError ? err.message : "Failed to save case.");
     } finally {
       setSubmitting(false);
     }
@@ -123,10 +186,29 @@ export function CaseBuilderView({
 
   return (
     <section className="card stack" aria-labelledby="builder-heading">
-      <h2 id="builder-heading">Create a custom case</h2>
-      <p className="muted">
-        Build a structured charge sheet section by section. Agreed facts and disputed claims are stored separately.
-      </p>
+      <div className="row-between">
+        <div>
+          {editingCase && (
+            <div className="badge-row">
+              <span className="badge">Editing {editingCase.case_id}</span>
+              <span className="badge">{editingCase.case_type}</span>
+            </div>
+          )}
+          <h2 id="builder-heading">
+            {editingCase ? `Edit draft: ${editingCase.title}` : "Create a custom case"}
+          </h2>
+          <p className="muted">
+            {editingCase
+              ? "Modify any section of your custom copy or draft below. Saving re-validates the charge sheet without changing any original prepared case."
+              : "Build a structured charge sheet section by section. Agreed facts and disputed claims are stored separately."}
+          </p>
+        </div>
+        {editingCase && onCancelEdit && (
+          <button type="button" className="btn btn-secondary" onClick={onCancelEdit}>
+            Cancel editing
+          </button>
+        )}
+      </div>
 
       <div className="notice" role="note">
         Structural validation checks completeness only—it does not independently verify the factual truth of your submission.
@@ -309,7 +391,11 @@ export function CaseBuilderView({
             {showPreview ? "Hide charge-sheet preview" : "Preview charge sheet"}
           </button>
           <button type="submit" className="btn btn-primary" disabled={submitting}>
-            {submitting ? "Saving & validating..." : "Create, validate & confirm case"}
+            {submitting
+              ? "Saving & validating..."
+              : editingCase
+                ? "Save changes & validate draft"
+                : "Create, validate & confirm case"}
           </button>
         </div>
       </form>
