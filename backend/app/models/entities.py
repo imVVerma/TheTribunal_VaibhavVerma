@@ -95,6 +95,7 @@ class CaseRecord(Base):
     deliberation_questions: Mapped[list] = mapped_column(JSON, nullable=False)
     source_references: Mapped[list] = mapped_column(JSON, nullable=False)
     advocate_profile_set: Mapped[str] = mapped_column(String(100), nullable=False)
+    custom_advocates: Mapped[list | None] = mapped_column(JSON, nullable=True)
     judge_profile_set: Mapped[str] = mapped_column(String(100), nullable=False)
     is_confirmed: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)

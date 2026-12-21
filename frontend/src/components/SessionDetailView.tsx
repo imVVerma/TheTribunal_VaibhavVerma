@@ -16,6 +16,8 @@ interface SessionDetailViewProps {
   onBackToSessions: () => void;
 }
 
+type SessionStep = "advocates" | "judges" | "judgment";
+
 const STATUS_LABEL: Record<RoleRunStatus, string> = {
   PENDING: "Pending",
   RUNNING: "Running",
@@ -68,7 +70,8 @@ export function SessionDetailView({
   onSessionUpdated,
   onBackToSessions,
 }: SessionDetailViewProps) {
-  const [tab, setTab] = useState<"rulings" | "advocates" | "audit">("rulings");
+  const [step, setStep] = useState<SessionStep>("advocates");
+  const [showAudit, setShowAudit] = useState(false);
   const [expandedAdvocates, setExpandedAdvocates] = useState<Record<string, boolean>>({});
   const [audit, setAudit] = useState<SessionAuditOut | null>(null);
   const [auditError, setAuditError] = useState<string | null>(null);
@@ -90,7 +93,7 @@ export function SessionDetailView({
   }, [session.id, session.human_judgment?.verdict, session.human_judgment?.reasoning]);
 
   useEffect(() => {
-    if (tab !== "audit") return;
+    if (!showAudit) return;
     setAuditError(null);
     api
       .getSessionAudit(session.id)
@@ -98,10 +101,13 @@ export function SessionDetailView({
       .catch((err) =>
         setAuditError(err instanceof ApiError ? err.message : "Failed to load audit trail.")
       );
-  }, [tab, session.id, session.status, session.updated_at]);
+  }, [showAudit, session.id, session.status, session.updated_at]);
 
   const advocates = session.agent_runs.filter((r) => r.role_type === "ADVOCATE");
   const judges = session.agent_runs.filter((r) => r.role_type === "JUDGE");
+  const defenseAdvocates = advocates.slice(0, 2);
+  const prosecutionAdvocates = advocates.slice(2, 4);
+
   const advocatesCompleted = advocates.filter((a) => a.status === "COMPLETED").length;
   const judgesCompleted = judges.filter((j) => j.status === "COMPLETED").length;
   const advocatesPassed = advocates.length === 4 && advocatesCompleted === 4;
@@ -111,9 +117,9 @@ export function SessionDetailView({
     session.status === "FAILED";
 
   const summaryLine = [
-    `${advocatesCompleted}/4 advocates validated`,
-    `${judgesCompleted}/3 independent rulings ready`,
-    session.human_judgment ? `Your judgment: ${session.human_judgment.verdict}` : "Judgment pending",
+    `${advocatesCompleted}/4 advocates`,
+    `${judgesCompleted}/3 rulings`,
+    session.human_judgment ? `Your verdict: ${session.human_judgment.verdict}` : "Judgment pending",
   ].join(" · ");
 
   function toggleAdvocate(roleKey: string) {
@@ -150,6 +156,98 @@ export function SessionDetailView({
     } finally {
       setSavingJudgment(false);
     }
+  }
+
+  function renderAdvocateCard(run: AgentRunOut) {
+    const output = run.status === "COMPLETED" && isAdvocateOutput(run.output) ? run.output : null;
+    const canRetry = run.status === "FAILED" || run.status === "INVALID_OUTPUT";
+    const isExpanded = Boolean(expandedAdvocates[run.role_key]);
+
+    return (
+      <article key={run.id} className="card stack">
+        <div className="row-between">
+          <div>
+            <span className="section-kicker">{run.role_key.replace("_", " ")}</span>
+            <h3>{run.display_name}</h3>
+          </div>
+          <span className={`status-pill status-${run.status.toLowerCase()}`}>
+            <span aria-hidden="true">{STATUS_ICON[run.status]}</span> {STATUS_LABEL[run.status]}
+          </span>
+        </div>
+
+        <p className="small muted">
+          Model: <code>{run.assigned_model}</code>
+        </p>
+
+        {output ? (
+          <div className="stack-sm">
+            <p>
+              <strong>Position:</strong> {output.position}
+            </p>
+
+            {isExpanded && (
+              <div className="stack-sm brief-expanded">
+                <div>
+                  <strong>Argument points:</strong>
+                  <ul className="plain-list">
+                    {output.argument.map((pt, idx) => (
+                      <li key={idx}>{pt}</li>
+                    ))}
+                  </ul>
+                </div>
+                <p>
+                  <strong>Strongest point against:</strong> {output.strongest_point_against}
+                </p>
+                <p>
+                  <strong>Answer:</strong> {output.strongest_point_answer}
+                </p>
+                <p>
+                  <strong>Doubt:</strong> {output.doubt}
+                </p>
+                <p>
+                  <strong>Closing:</strong> {output.closing}
+                </p>
+              </div>
+            )}
+
+            <div>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => toggleAdvocate(run.role_key)}
+              >
+                {isExpanded ? "Hide full brief" : "Read full brief"}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="subpanel">
+            <p className="muted">
+              {run.status === "PENDING"
+                ? "Waiting to execute."
+                : run.error_message || "No validated submission available."}
+            </p>
+            {run.validation_errors && run.validation_errors.length > 0 && (
+              <ul className="plain-list error-text">
+                {run.validation_errors.map((err, i) => (
+                  <li key={i}>{err}</li>
+                ))}
+              </ul>
+            )}
+            {canRetry && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={busyRole === run.role_key}
+                onClick={() => handleRetry(run.role_key)}
+              >
+                {busyRole === run.role_key ? "Retrying..." : "Retry advocate"}
+              </button>
+            )}
+          </div>
+        )}
+      </article>
+    );
   }
 
   return (
@@ -189,44 +287,56 @@ export function SessionDetailView({
               {formatModeLabel(session.mode)} · {session.case_code || session.case_snapshot?.case_id} v{session.case_version} · {summaryLine}
             </p>
           </div>
+
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => setShowAudit((open) => !open)}
+          >
+            {showAudit ? "Hide technical log" : "Technical / Audit log"}
+          </button>
         </div>
       </div>
 
+      {/* Header card: Central Question + Guided 3-step progression */}
       <section className="card workspace-card stack" aria-labelledby="session-title-heading">
         <div className="central-question-callout">
           <span className="section-kicker">Central Question</span>
           <p className="case-question">{session.case_snapshot?.central_question}</p>
         </div>
 
-        <div className="tab-row" role="tablist" aria-label="Session view tabs">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "rulings"}
-            className={`btn btn-tab ${tab === "rulings" ? "is-active" : ""}`}
-            onClick={() => setTab("rulings")}
-          >
-            Rulings &amp; Judgment
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "advocates"}
-            className={`btn btn-tab ${tab === "advocates" ? "is-active" : ""}`}
-            onClick={() => setTab("advocates")}
-          >
-            Advocate Briefs ({advocates.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "audit"}
-            className={`btn btn-tab ${tab === "audit" ? "is-active" : ""}`}
-            onClick={() => setTab("audit")}
-          >
-            Audit Trail
-          </button>
-        </div>
+        <ol className="builder-steps" aria-label="Deliberation reading order" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
+          <li>
+            <button
+              type="button"
+              className={`builder-step-btn ${step === "advocates" ? "is-active" : ""}`}
+              onClick={() => setStep("advocates")}
+            >
+              <span className="builder-step-num">1</span>
+              <span>Advocate Briefs</span>
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              className={`builder-step-btn ${step === "judges" ? "is-active" : ""}`}
+              onClick={() => setStep("judges")}
+            >
+              <span className="builder-step-num">2</span>
+              <span>Judge Rulings</span>
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              className={`builder-step-btn ${step === "judgment" ? "is-active" : ""}`}
+              onClick={() => setStep("judgment")}
+            >
+              <span className="builder-step-num">3</span>
+              <span>Your Judgment</span>
+            </button>
+          </li>
+        </ol>
 
         {actionError && (
           <div className="alert alert-error" role="alert">
@@ -236,7 +346,7 @@ export function SessionDetailView({
 
         {session.status === "BLOCKED_ADVOCATES" && (
           <div className="alert alert-error" role="alert">
-            <strong>Judge stage blocked:</strong> All four advocate briefs must pass validation before judges begin. Open <strong>Advocate Briefs</strong> to retry any failed or invalid role.
+            <strong>Judge stage blocked:</strong> All four advocate briefs must pass validation before judges begin. Retry any failed or invalid advocate below.
           </div>
         )}
 
@@ -247,269 +357,19 @@ export function SessionDetailView({
         )}
       </section>
 
-      {tab === "rulings" && (
-        <div className="stack-lg">
-          <section className="stack" aria-labelledby="judges-heading">
-            <div>
-              <h3 id="judges-heading">Independent judge rulings</h3>
-              <p className="muted small">
-                Each judge ruled independently without seeing any other judge&apos;s verdict. Rulings are never averaged or combined.
-              </p>
-            </div>
-
-            <div className="judges-grid">
-              {judges.map((run) => {
-                const output = run.status === "COMPLETED" && isJudgeOutput(run.output) ? run.output : null;
-                const canRetry =
-                  advocatesPassed && (run.status === "FAILED" || run.status === "INVALID_OUTPUT");
-                return (
-                  <article key={run.id} className="card stack">
-                    <div className="row-between">
-                      <div>
-                        <span className="section-kicker">{run.role_key.replace("_", " ")}</span>
-                        <h3>{run.display_name}</h3>
-                      </div>
-                      <span className={`status-pill status-${run.status.toLowerCase()}`}>
-                        <span aria-hidden="true">{STATUS_ICON[run.status]}</span> {STATUS_LABEL[run.status]}
-                      </span>
-                    </div>
-
-                    <p className="small muted">
-                      Model: <code>{run.assigned_model}</code>
-                    </p>
-
-                    {output ? (
-                      <div className="stack-sm">
-                        <div className="verdict-box" aria-label={`Verdict: ${output.verdict}`}>
-                          <span className="small muted">Independent verdict</span>
-                          <strong>{output.verdict}</strong>
-                        </div>
-                        <p>
-                          <strong>Main principle:</strong> {output.main_principle}
-                        </p>
-                        <div>
-                          <strong>Reasons grounded in facts:</strong>
-                          <ul className="plain-list">
-                            {output.reasons.map((reason, idx) => (
-                              <li key={idx}>{reason}</li>
-                            ))}
-                          </ul>
-                        </div>
-                        <p>
-                          <strong>Strongest objection:</strong> {output.strongest_objection}
-                        </p>
-                        <p>
-                          <strong>Answer to objection:</strong> {output.strongest_objection_answer}
-                        </p>
-                        <p>
-                          <strong>Doubt that could flip verdict:</strong> {output.doubt}
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="subpanel">
-                        <p className="muted">
-                          {run.status === "PENDING"
-                            ? advocatesPassed
-                              ? "Pending execution."
-                              : "Waiting for all four advocates to pass validation."
-                            : run.error_message || "Run did not produce a valid ruling."}
-                        </p>
-                        {run.validation_errors && run.validation_errors.length > 0 && (
-                          <ul className="plain-list error-text">
-                            {run.validation_errors.map((err, i) => (
-                              <li key={i}>{err}</li>
-                            ))}
-                          </ul>
-                        )}
-                        {canRetry && (
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-sm"
-                            disabled={busyRole === run.role_key}
-                            onClick={() => handleRetry(run.role_key)}
-                          >
-                            {busyRole === run.role_key ? "Retrying..." : "Retry judge"}
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-
-          <section className="card human-judgment-card stack" aria-labelledby="human-judgment-heading">
-            <div>
-              <span className="section-kicker">Final Decision</span>
-              <h3 id="human-judgment-heading">Your judgment</h3>
-              <p className="muted small">
-                The final decision remains yours alone and is stored separately from all AI rulings.
-              </p>
-            </div>
-
-            {!judgesSettled ? (
-              <p className="muted">
-                Record your judgment once the judge deliberation stage finishes (completed or partial).
-              </p>
-            ) : (
-              <form onSubmit={handleSaveJudgment} className="stack">
-                <fieldset className="verdict-fieldset">
-                  <legend>Select your personal judgment</legend>
-                  {(["JUSTIFIED", "NOT JUSTIFIED", "UNDECIDED"] as HumanVerdict[]).map((choice) => (
-                    <label key={choice} className="radio-pill">
-                      <input
-                        type="radio"
-                        name="human-verdict"
-                        value={choice}
-                        checked={humanVerdict === choice}
-                        onChange={() => setHumanVerdict(choice)}
-                      />
-                      <span>{choice}</span>
-                    </label>
-                  ))}
-                </fieldset>
-
-                <div className="field">
-                  <label htmlFor="human-reasoning">Your reasoning (optional)</label>
-                  <textarea
-                    id="human-reasoning"
-                    rows={3}
-                    value={humanReasoning}
-                    onChange={(e) => setHumanReasoning(e.target.value)}
-                    placeholder="Explain which facts, principles, or doubts weighed most heavily in your judgment..."
-                  />
-                </div>
-
-                {judgmentSavedMsg && (
-                  <div className="alert alert-info" role="status">
-                    {judgmentSavedMsg}
-                  </div>
-                )}
-
-                <div className="btn-row">
-                  <button type="submit" className="btn btn-primary" disabled={savingJudgment}>
-                    {savingJudgment ? "Saving judgment..." : "Save your judgment"}
-                  </button>
-                </div>
-              </form>
-            )}
-          </section>
-        </div>
-      )}
-
-      {tab === "advocates" && (
-        <section className="stack" aria-labelledby="advocates-heading">
-          <div>
-            <h3 id="advocates-heading">Isolated advocate briefs</h3>
-            <p className="muted small">
-              Each advocate received only the charge sheet and its own profile, never another advocate&apos;s draft.
-            </p>
-          </div>
-
-          <div className="grid-cards">
-            {advocates.map((run) => {
-              const output = run.status === "COMPLETED" && isAdvocateOutput(run.output) ? run.output : null;
-              const canRetry = run.status === "FAILED" || run.status === "INVALID_OUTPUT";
-              const isExpanded = Boolean(expandedAdvocates[run.role_key]);
-
-              return (
-                <article key={run.id} className="card stack">
-                  <div className="row-between">
-                    <div>
-                      <span className="section-kicker">{run.role_key.replace("_", " ")}</span>
-                      <h3>{run.display_name}</h3>
-                    </div>
-                    <span className={`status-pill status-${run.status.toLowerCase()}`}>
-                      <span aria-hidden="true">{STATUS_ICON[run.status]}</span> {STATUS_LABEL[run.status]}
-                    </span>
-                  </div>
-
-                  <p className="small muted">
-                    Model: <code>{run.assigned_model}</code>
-                  </p>
-
-                  {output ? (
-                    <div className="stack-sm">
-                      <p>
-                        <strong>Position:</strong> {output.position}
-                      </p>
-
-                      {isExpanded && (
-                        <div className="stack-sm brief-expanded">
-                          <div>
-                            <strong>Argument points:</strong>
-                            <ul className="plain-list">
-                              {output.argument.map((pt, idx) => (
-                                <li key={idx}>{pt}</li>
-                              ))}
-                            </ul>
-                          </div>
-                          <p>
-                            <strong>Strongest point against:</strong> {output.strongest_point_against}
-                          </p>
-                          <p>
-                            <strong>Answer:</strong> {output.strongest_point_answer}
-                          </p>
-                          <p>
-                            <strong>Doubt:</strong> {output.doubt}
-                          </p>
-                          <p>
-                            <strong>Closing:</strong> {output.closing}
-                          </p>
-                        </div>
-                      )}
-
-                      <div>
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          onClick={() => toggleAdvocate(run.role_key)}
-                        >
-                          {isExpanded ? "Hide full brief" : "Read full brief"}
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="subpanel">
-                      <p className="muted">
-                        {run.status === "PENDING"
-                          ? "Waiting to execute."
-                          : run.error_message || "No validated submission available."}
-                      </p>
-                      {run.validation_errors && run.validation_errors.length > 0 && (
-                        <ul className="plain-list error-text">
-                          {run.validation_errors.map((err, i) => (
-                            <li key={i}>{err}</li>
-                          ))}
-                        </ul>
-                      )}
-                      {canRetry && (
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-sm"
-                          disabled={busyRole === run.role_key}
-                          onClick={() => handleRetry(run.role_key)}
-                        >
-                          {busyRole === run.role_key ? "Retrying..." : "Retry advocate"}
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {tab === "audit" && (
+      {/* Optional Technical / Audit Drawer */}
+      {showAudit && (
         <section className="card stack" aria-labelledby="audit-heading">
-          <div>
-            <h3 id="audit-heading">Session audit trail</h3>
-            <p className="muted small">
-              Technical execution record for verification, retry history, and usage tracking.
-            </p>
+          <div className="row-between">
+            <div>
+              <h3 id="audit-heading">Technical execution &amp; audit log</h3>
+              <p className="muted small">
+                Confirms call isolation, tracks retries, and measures tokens, latency, and cost.
+              </p>
+            </div>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowAudit(false)}>
+              Close
+            </button>
           </div>
           {auditError && (
             <div className="alert alert-error" role="alert">
@@ -543,7 +403,7 @@ export function SessionDetailView({
                   </p>
                   <p>
                     <strong>Reported cost:</strong> ${audit.usage_totals.total_cost_usd.toFixed(6)} (
-                    {audit.usage_totals.attempts_with_unavailable_cost} attempts with unavailable cost)
+                    {audit.usage_totals.attempts_with_unavailable_cost} unavailable)
                   </p>
                   <p>
                     <strong>Cumulative latency:</strong> {audit.usage_totals.total_latency_ms} ms
@@ -584,6 +444,239 @@ export function SessionDetailView({
                 </ul>
               </div>
             </div>
+          )}
+        </section>
+      )}
+
+      {/* STEP 1: Isolated Advocate Briefs */}
+      {step === "advocates" && (
+        <section className="stack-lg" aria-labelledby="advocates-heading">
+          <div>
+            <h3 id="advocates-heading">Step 1: Hear both sides</h3>
+            <p className="muted small">
+              Each advocate argued independently without seeing another advocate&apos;s draft. Read both sides before moving to the judges.
+            </p>
+          </div>
+
+          <div className="charge-grid">
+            <div className="stack">
+              <span className="section-kicker">Defense (2)</span>
+              {defenseAdvocates.map(renderAdvocateCard)}
+            </div>
+            <div className="stack">
+              <span className="section-kicker">Prosecution (2)</span>
+              {prosecutionAdvocates.map(renderAdvocateCard)}
+            </div>
+          </div>
+
+          <div className="row-between">
+            <span className="small muted">Next: compare the three independent judge rulings.</span>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => setStep("judges")}
+            >
+              Continue to Judge Rulings →
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* STEP 2: Independent Judge Rulings */}
+      {step === "judges" && (
+        <section className="stack-lg" aria-labelledby="judges-heading">
+          <div>
+            <h3 id="judges-heading">Step 2: Independent judge rulings</h3>
+            <p className="muted small">
+              Each judge ruled independently without seeing any other judge&apos;s verdict. Rulings are never averaged or combined.
+            </p>
+          </div>
+
+          <div className="judges-grid">
+            {judges.map((run) => {
+              const output = run.status === "COMPLETED" && isJudgeOutput(run.output) ? run.output : null;
+              const canRetry =
+                advocatesPassed && (run.status === "FAILED" || run.status === "INVALID_OUTPUT");
+              return (
+                <article key={run.id} className="card stack">
+                  <div className="row-between">
+                    <div>
+                      <span className="section-kicker">{run.role_key.replace("_", " ")}</span>
+                      <h3>{run.display_name}</h3>
+                    </div>
+                    <span className={`status-pill status-${run.status.toLowerCase()}`}>
+                      <span aria-hidden="true">{STATUS_ICON[run.status]}</span> {STATUS_LABEL[run.status]}
+                    </span>
+                  </div>
+
+                  <p className="small muted">
+                    Model: <code>{run.assigned_model}</code>
+                  </p>
+
+                  {output ? (
+                    <div className="stack-sm">
+                      <div className="verdict-box" aria-label={`Verdict: ${output.verdict}`}>
+                        <span className="small muted">Independent verdict</span>
+                        <strong>{output.verdict}</strong>
+                      </div>
+                      <p>
+                        <strong>Main principle:</strong> {output.main_principle}
+                      </p>
+                      <div>
+                        <strong>Reasons grounded in facts:</strong>
+                        <ul className="plain-list">
+                          {output.reasons.map((reason, idx) => (
+                            <li key={idx}>{reason}</li>
+                          ))}
+                        </ul>
+                      </div>
+                      <p>
+                        <strong>Strongest objection:</strong> {output.strongest_objection}
+                      </p>
+                      <p>
+                        <strong>Answer to objection:</strong> {output.strongest_objection_answer}
+                      </p>
+                      <p>
+                        <strong>Doubt that could flip verdict:</strong> {output.doubt}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="subpanel">
+                      <p className="muted">
+                        {run.status === "PENDING"
+                          ? advocatesPassed
+                            ? "Pending execution."
+                            : "Waiting for all four advocates to pass validation."
+                          : run.error_message || "Run did not produce a valid ruling."}
+                      </p>
+                      {run.validation_errors && run.validation_errors.length > 0 && (
+                        <ul className="plain-list error-text">
+                          {run.validation_errors.map((err, i) => (
+                            <li key={i}>{err}</li>
+                          ))}
+                        </ul>
+                      )}
+                      {canRetry && (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          disabled={busyRole === run.role_key}
+                          onClick={() => handleRetry(run.role_key)}
+                        >
+                          {busyRole === run.role_key ? "Retrying..." : "Retry judge"}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+
+          <div className="row-between">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setStep("advocates")}
+            >
+              ← Back to Advocates
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => setStep("judgment")}
+            >
+              Record Your Judgment →
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* STEP 3: Separate Human Judgment */}
+      {step === "judgment" && (
+        <section className="card human-judgment-card stack" aria-labelledby="human-judgment-heading">
+          <div>
+            <span className="section-kicker">Step 3 · Final Decision</span>
+            <h3 id="human-judgment-heading">Your judgment</h3>
+            <p className="muted small">
+              The final decision remains yours alone and is stored separately from all AI rulings.
+            </p>
+          </div>
+
+          {/* Compact 1-line reminder of the judges' verdicts */}
+          <div className="subpanel row-between">
+            <div className="badge-row">
+              {judges.map((j) => {
+                const verdict =
+                  j.status === "COMPLETED" && isJudgeOutput(j.output) ? j.output.verdict : STATUS_LABEL[j.status];
+                return (
+                  <span key={j.id} className="badge">
+                    {j.display_name.split("—")[0].trim()}: <strong>{verdict}</strong>
+                  </span>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              className="btn-inline-link small"
+              onClick={() => setStep("judges")}
+            >
+              Review rulings
+            </button>
+          </div>
+
+          {!judgesSettled ? (
+            <p className="muted">
+              Record your judgment once the judge deliberation stage finishes (completed or partial).
+            </p>
+          ) : (
+            <form onSubmit={handleSaveJudgment} className="stack">
+              <fieldset className="verdict-fieldset">
+                <legend>Select your personal judgment</legend>
+                {(["JUSTIFIED", "NOT JUSTIFIED", "UNDECIDED"] as HumanVerdict[]).map((choice) => (
+                  <label key={choice} className="radio-pill">
+                    <input
+                      type="radio"
+                      name="human-verdict"
+                      value={choice}
+                      checked={humanVerdict === choice}
+                      onChange={() => setHumanVerdict(choice)}
+                    />
+                    <span>{choice}</span>
+                  </label>
+                ))}
+              </fieldset>
+
+              <div className="field">
+                <label htmlFor="human-reasoning">Your reasoning (optional)</label>
+                <textarea
+                  id="human-reasoning"
+                  rows={4}
+                  value={humanReasoning}
+                  onChange={(e) => setHumanReasoning(e.target.value)}
+                  placeholder="Explain which facts, principles, or doubts weighed most heavily in your judgment..."
+                />
+              </div>
+
+              {judgmentSavedMsg && (
+                <div className="alert alert-info" role="status">
+                  {judgmentSavedMsg}
+                </div>
+              )}
+
+              <div className="row-between">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setStep("judges")}
+                >
+                  ← Back to Judge Rulings
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={savingJudgment}>
+                  {savingJudgment ? "Saving judgment..." : "Save your judgment"}
+                </button>
+              </div>
+            </form>
           )}
         </section>
       )}

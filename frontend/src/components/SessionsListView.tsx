@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { api, ApiError } from "../api/client";
 import type { SessionSummary, UserPublic } from "../types/tribunal";
 
 interface SessionsListViewProps {
@@ -7,6 +9,7 @@ interface SessionsListViewProps {
   error: string | null;
   onRequireAuth: () => void;
   onSelectSession: (sessionId: string) => void;
+  onSessionsChanged: () => Promise<void>;
 }
 
 function formatMode(mode: string): string {
@@ -35,7 +38,12 @@ export function SessionsListView({
   error,
   onRequireAuth,
   onSelectSession,
+  onSessionsChanged,
 }: SessionsListViewProps) {
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
   if (!user) {
     return (
       <section className="card">
@@ -48,19 +56,33 @@ export function SessionsListView({
     );
   }
 
+  async function handleDelete(sessionId: string) {
+    setBusyId(sessionId);
+    setDeleteError(null);
+    try {
+      await api.deleteSession(sessionId);
+      setConfirmDeleteId(null);
+      await onSessionsChanged();
+    } catch (err) {
+      setDeleteError(err instanceof ApiError ? err.message : "Failed to delete session.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   return (
     <section className="card stack" aria-labelledby="sessions-heading">
       <div>
         <h2 id="sessions-heading">My sessions</h2>
         <p className="muted small">
-          Review past deliberations, compare runs, or record a judgment.
+          Review past deliberations or remove exploratory runs you don&apos;t need.
         </p>
       </div>
 
       {loading && <p>Loading sessions...</p>}
-      {error && (
+      {(error || deleteError) && (
         <div className="alert alert-error" role="alert">
-          {error}
+          {deleteError || error}
         </div>
       )}
       {!loading && sessions.length === 0 && (
@@ -69,38 +91,70 @@ export function SessionsListView({
 
       {sessions.length > 0 && (
         <div className="session-list" role="list">
-          {sessions.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="session-row"
-              onClick={() => onSelectSession(item.id)}
-            >
-              <div className="session-row-main">
-                <span className="session-row-title">{item.case_title || "Tribunal Session"}</span>
-                <span className="session-row-meta">
-                  {formatMode(item.mode)} · {item.case_code || item.case_id} v{item.case_version} ·{" "}
-                  {new Date(item.created_at).toLocaleString()}
-                </span>
+          {sessions.map((item) => {
+            const isConfirming = confirmDeleteId === item.id;
+            return (
+              <div key={item.id} className="session-row" role="listitem">
+                <div className="session-row-main">
+                  <span className="session-row-title">{item.case_title || "Tribunal Session"}</span>
+                  <span className="session-row-meta">
+                    {formatMode(item.mode)} · {item.case_code || item.case_id} v{item.case_version} ·{" "}
+                    {new Date(item.created_at).toLocaleString()}
+                  </span>
+                </div>
+                <div className="session-row-right">
+                  {isConfirming ? (
+                    <>
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-sm"
+                        disabled={busyId === item.id}
+                        onClick={() => void handleDelete(item.id)}
+                      >
+                        Confirm delete
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        disabled={busyId === item.id}
+                        onClick={() => setConfirmDeleteId(null)}
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <span
+                        className={`badge ${
+                          item.status === "COMPLETED"
+                            ? "badge-ok"
+                            : item.status === "PARTIAL"
+                              ? "badge-warn"
+                              : ""
+                        }`}
+                      >
+                        {formatStatus(item.status)}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => onSelectSession(item.id)}
+                      >
+                        Open →
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-danger-outline btn-sm"
+                        onClick={() => setConfirmDeleteId(item.id)}
+                      >
+                        Delete
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
-              <div className="session-row-right">
-                <span
-                  className={`badge ${
-                    item.status === "COMPLETED"
-                      ? "badge-ok"
-                      : item.status === "PARTIAL"
-                        ? "badge-warn"
-                        : ""
-                  }`}
-                >
-                  {formatStatus(item.status)}
-                </span>
-                <span className="session-row-open" aria-hidden="true">
-                  Open →
-                </span>
-              </div>
-            </button>
-          ))}
+            );
+          })}
         </div>
       )}
     </section>

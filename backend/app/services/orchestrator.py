@@ -21,7 +21,7 @@ from app.models.entities import (
     UsageRecord,
     User,
 )
-from app.schemas.case import AdvocateOutput, JudgeOutput
+from app.schemas.case import AdvocateOutput, AdvocateProfile, JudgeOutput
 from app.schemas.session import (
     ADVOCATE_ROLE_KEYS,
     JUDGE_ROLE_KEYS,
@@ -76,18 +76,32 @@ def _strip_json_fences(raw_text: str) -> str:
 
 
 def _load_role_maps(case_snapshot: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any], str, str]:
-    adv_set_id = case_snapshot.get("advocate_profile_set", "generic_advocates")
     judge_set_id = case_snapshot.get("judge_profile_set", "default_judges")
-    adv_set = get_advocate_profile_set(adv_set_id)
     judge_set = get_judge_profile_set(judge_set_id)
-    if adv_set is None or judge_set is None:
+    if judge_set is None:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Configured role profile sets could not be loaded.",
+            detail="Configured judge profile set could not be loaded.",
         )
-    adv_map = {a.role_key: a for a in adv_set.advocates}
+
+    custom_advs = case_snapshot.get("custom_advocates")
+    if custom_advs and len(custom_advs) == 4:
+        adv_profiles = [AdvocateProfile.model_validate(item) for item in custom_advs]
+        adv_map = {a.role_key: a for a in adv_profiles}
+        adv_version = str(case_snapshot.get("version", "1.0"))
+    else:
+        adv_set_id = case_snapshot.get("advocate_profile_set", "generic_advocates")
+        adv_set = get_advocate_profile_set(adv_set_id)
+        if adv_set is None:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Configured advocate profile set could not be loaded.",
+            )
+        adv_map = {a.role_key: a for a in adv_set.advocates}
+        adv_version = adv_set.version
+
     judge_map = {j.role_key: j for j in judge_set.judges}
-    return adv_map, judge_map, adv_set.version, judge_set.version
+    return adv_map, judge_map, adv_version, judge_set.version
 
 
 def create_tribunal_session(
@@ -852,3 +866,31 @@ def get_session_audit(db: Session, current_user: User, session_id: str) -> Sessi
             attempts_with_unavailable_cost=unavailable_cost,
         ),
     )
+
+
+def delete_tribunal_session(
+    db: Session,
+    current_user: User,
+    session_id: str,
+) -> dict[str, str]:
+    """Delete an owned Tribunal session and its dependent records."""
+    session = db.get(TribunalSession, session_id)
+    if session is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found.")
+    require_owner(session.owner_user_id, current_user)
+
+    for usage in db.scalars(select(UsageRecord).where(UsageRecord.session_id == session.id)).all():
+        db.delete(usage)
+    for event in db.scalars(select(AuditEvent).where(AuditEvent.session_id == session.id)).all():
+        db.delete(event)
+    for judgment in db.scalars(select(HumanJudgment).where(HumanJudgment.session_id == session.id)).all():
+        db.delete(judgment)
+    for run in db.scalars(select(AgentRun).where(AgentRun.session_id == session.id)).all():
+        for attempt in db.scalars(
+            select(AgentRunAttempt).where(AgentRunAttempt.agent_run_id == run.id)
+        ).all():
+            db.delete(attempt)
+        db.delete(run)
+    db.delete(session)
+    db.commit()
+    return {"message": "Session deleted.", "session_id": session_id}

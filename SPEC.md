@@ -329,3 +329,10 @@ Source materials:
 The Jon Snow pack supplies the detailed initial 4-advocate/3-judge example. Confirm with the instructor whether that exact split and case are mandatory or a reference structure. Classroom discussion establishes authentication and database as project expectations for this implementation. Provider/model choices are pending.
 
 When the sources do not specify an implementation detail, record it as an engineering decision or open question, not as a course rule.
+
+
+## Update (feature/expt) — Guided Case Builder
+
+- Custom cases now start from a plain-language situation description (`POST /api/cases/structure`) using a preparatory 8th assistant component kept separate from the seven courtroom agents.
+- The assistant currently uses an offline deterministic mock adapter (`case_structuring.py`) to propose clarifying questions, a central question, agreed facts vs. disputed claims, evidence boundaries, deliberation questions, and four case-specific advocate profiles (2 Defense, 2 Prosecution).
+- Every generated field stays an editable draft until the user explicitly approves and validates the case. Unapproved cases cannot start Tribunal sessions.

@@ -1,0 +1,83 @@
+{
+  "case_id": "TRB-TM-001",
+  "version": "1.0",
+  "case_type": "PREPARED",
+  "title": "The society's rules",
+  "category": "Hypothetical · Community & Everyday Conflict",
+  "summary": "Examine whether a housing society committee is justified in restricting all residents' use of shared common spaces after 10 PM.",
+  "source": "Original hypothetical scenario (inspired by Taarak Mehta Ka Ooltah Chashmah setting; not canonical)",
+  "decision_maker": "Housing Society Committee",
+  "subject_deceased": null,
+  "central_question": "Is a housing society committee justified in restricting residents' use of common spaces after 10 PM?",
+  "charge_or_action": "The housing society committee proposes a blanket restriction barring all residents from using shared recreational common spaces after 10 PM following disagreements over late-night celebrations and gatherings.",
+  "background": "Residents of a close-knit apartment society disagree over late-night celebrations and gatherings in shared spaces. Some residents want quiet and rest, while others argue that common areas should remain accessible for reasonable social activities.",
+  "allowed_verdicts": ["JUSTIFIED", "NOT JUSTIFIED"],
+  "type_of_judgment": "Evaluation of proportionality, resident consultation, and competing everyday interests in shared housing.",
+  "note_to_judges": "This is an original hypothetical scenario. Do not treat it as an actual episode or attribute events or opinions to any TV show characters.",
+  "agreed_facts": [
+    {
+      "id": "tm-fact-1",
+      "text": "The society has shared recreational spaces."
+    },
+    {
+      "id": "tm-fact-2",
+      "text": "Residents have different expectations about noise and access."
+    },
+    {
+      "id": "tm-fact-3",
+      "text": "The committee proposes a restriction after 10 PM."
+    },
+    {
+      "id": "tm-fact-4",
+      "text": "The restriction affects all residents, not just those hosting events."
+    }
+  ],
+  "disputed_claims": [
+    {
+      "id": "tm-claim-1",
+      "topic": "Proportionality",
+      "text": "The 10 PM restriction is proportionate to the disturbance caused."
+    },
+    {
+      "id": "tm-claim-2",
+      "topic": "Consultation",
+      "text": "Residents were adequately consulted before the rule was proposed."
+    },
+    {
+      "id": "tm-claim-3",
+      "topic": "Narrower alternatives",
+      "text": "A blanket rule is necessary because narrower restrictions would not work."
+    }
+  ],
+  "evidence_boundary": {
+    "allowed_sources": [
+      "Scenario facts stated in this hypothetical charge sheet"
+    ],
+    "exclusions": [
+      "Actual TV show episodes or canonical disputes",
+      "Attributions to fictional show characters",
+      "Invented prior incidents or decibel measurements"
+    ],
+    "rules_for_using_evidence": [
+      "Treat this strictly as an original hypothetical scenario.",
+      "Label assumptions about enforcement or resident turnout as guesses."
+    ]
+  },
+  "deliberation_questions": [
+    {
+      "topic": "Proportionality",
+      "question": "Is a blanket 10 PM closure fair to residents who use common spaces quietly?"
+    },
+    {
+      "topic": "Consultation",
+      "question": "Does a shared-housing committee have the legitimacy to impose this rule without broad resident input?"
+    },
+    {
+      "topic": "Alternatives",
+      "question": "Would targeted noise limits or scheduled event exceptions achieve a fairer balance?"
+    }
+  ],
+  "source_references": ["Original hypothetical scenario inspired by housing society settings"],
+  "advocate_profile_set": "trb-tm-001_advocates",
+  "judge_profile_set": "default_judges"
+}

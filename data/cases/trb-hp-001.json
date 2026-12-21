@@ -1,0 +1,85 @@
+{
+  "case_id": "TRB-HP-001",
+  "version": "1.0",
+  "case_type": "PREPARED",
+  "title": "The burden of knowing",
+  "category": "Fictional · Moral Responsibility & Autonomy",
+  "summary": "Examine whether Albus Dumbledore was justified in withholding the full truth about the prophecy connecting Harry Potter and Voldemort for an extended period.",
+  "source": "Harry Potter books 5 to 7",
+  "decision_maker": "Albus Dumbledore",
+  "subject_deceased": null,
+  "central_question": "Was Albus Dumbledore justified in withholding the full truth about the prophecy from Harry Potter?",
+  "charge_or_action": "Dumbledore knew the full contents and significance of the prophecy connecting Harry and Voldemort, yet withheld its full contents from Harry for a significant period, partly out of fear of the emotional and psychological consequences.",
+  "background": "Dumbledore possessed knowledge about the prophecy connecting Harry and Voldemort. He did not disclose its full contents to Harry for a significant period, partly because he feared the emotional and psychological consequences.",
+  "allowed_verdicts": ["JUSTIFIED", "NOT JUSTIFIED"],
+  "type_of_judgment": "Moral and ethical evaluation of paternalistic secrecy versus autonomy and the right to know.",
+  "note_to_judges": "Keep arguments grounded strictly in books 5 to 7 and the facts listed here. Distinguish text-supported facts from interpretations.",
+  "agreed_facts": [
+    {
+      "id": "hp-fact-1",
+      "text": "Dumbledore knew the prophecy and understood its significance."
+    },
+    {
+      "id": "hp-fact-2",
+      "text": "Harry was directly affected by the prophecy."
+    },
+    {
+      "id": "hp-fact-3",
+      "text": "Harry was not given its full contents at the beginning of the relevant period."
+    },
+    {
+      "id": "hp-fact-4",
+      "text": "The conflict between Harry and Voldemort had serious consequences for the wizarding world."
+    }
+  ],
+  "disputed_claims": [
+    {
+      "id": "hp-claim-1",
+      "topic": "Protection",
+      "text": "Withholding information genuinely protected Harry from severe emotional harm."
+    },
+    {
+      "id": "hp-claim-2",
+      "topic": "Decision quality",
+      "text": "Harry would have been capable of making better decisions if informed earlier."
+    },
+    {
+      "id": "hp-claim-3",
+      "topic": "Autonomy vs. responsibility",
+      "text": "Dumbledore's broader responsibility justified limiting Harry's autonomy."
+    }
+  ],
+  "evidence_boundary": {
+    "allowed_sources": [
+      "Harry Potter books 5 to 7 only",
+      "Agreed facts and disputed claims stated in this charge sheet"
+    ],
+    "exclusions": [
+      "Film-only additions",
+      "Fan theories",
+      "Author interviews",
+      "Invented private conversations or motivations beyond the text"
+    ],
+    "rules_for_using_evidence": [
+      "Treat agreed facts as established for this case.",
+      "Do not invent private conversations or unstated motivations beyond books 5 to 7."
+    ]
+  },
+  "deliberation_questions": [
+    {
+      "topic": "Duty of care",
+      "question": "Did protecting Harry's emotional well-being justify withholding information central to his own life?"
+    },
+    {
+      "topic": "Autonomy",
+      "question": "When someone directly bears the risk of a conflict, do they have a right to know the full truth?"
+    },
+    {
+      "topic": "Timing & alternatives",
+      "question": "Could Dumbledore have disclosed the prophecy gradually with guidance instead of withholding it completely?"
+    }
+  ],
+  "source_references": ["Harry Potter books 5 to 7"],
+  "advocate_profile_set": "trb-hp-001_advocates",
+  "judge_profile_set": "default_judges"
+}

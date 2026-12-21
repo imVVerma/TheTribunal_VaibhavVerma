@@ -1,0 +1,88 @@
+{
+  "case_id": "TRB-RW-001",
+  "version": "1.0",
+  "case_type": "PREPARED",
+  "title": "The city under surveillance",
+  "category": "Real-World Style · Technology & Privacy",
+  "summary": "Examine whether a city government should be allowed to deploy facial recognition cameras in selected public spaces to improve public safety.",
+  "source": "Original real-world-style scenario",
+  "decision_maker": "City Government",
+  "subject_deceased": null,
+  "central_question": "Should a city government be allowed to deploy facial recognition cameras in public spaces to improve public safety?",
+  "charge_or_action": "The city proposes deploying facial recognition cameras across selected public areas with the stated purpose of improving public safety, identifying suspects, and locating missing people.",
+  "background": "A city proposes introducing facial recognition across selected public areas. Supporters argue that it could help identify suspects and locate missing people. Critics raise concerns about privacy, misidentification, surveillance and misuse of collected data.",
+  "allowed_verdicts": ["JUSTIFIED", "NOT JUSTIFIED"],
+  "type_of_judgment": "Moral, civic, and policy evaluation balancing public safety against privacy, accuracy, and accountability.",
+  "note_to_judges": "Use only the scenario facts supplied here. Do not invent statistics, accuracy rates, laws, or real-world deployments.",
+  "agreed_facts": [
+    {
+      "id": "rw-fact-1",
+      "text": "The city proposes public-space facial recognition."
+    },
+    {
+      "id": "rw-fact-2",
+      "text": "The stated purpose is public safety."
+    },
+    {
+      "id": "rw-fact-3",
+      "text": "The system processes identifiable biometric information."
+    },
+    {
+      "id": "rw-fact-4",
+      "text": "Residents have raised concerns about privacy and accountability."
+    }
+  ],
+  "disputed_claims": [
+    {
+      "id": "rw-claim-1",
+      "topic": "Safety benefit",
+      "text": "The system provides meaningful public safety benefits."
+    },
+    {
+      "id": "rw-claim-2",
+      "topic": "Demographic accuracy",
+      "text": "The system's accuracy is adequate across different demographic groups."
+    },
+    {
+      "id": "rw-claim-3",
+      "topic": "Safeguards",
+      "text": "Safeguards can reliably prevent misuse of collected biometric data."
+    },
+    {
+      "id": "rw-claim-4",
+      "topic": "Alternatives",
+      "text": "Less intrusive alternatives would achieve similar safety results."
+    }
+  ],
+  "evidence_boundary": {
+    "allowed_sources": [
+      "Scenario facts supplied in this charge sheet"
+    ],
+    "exclusions": [
+      "Invented statistics or accuracy rates",
+      "Unapproved external laws or real-world deployments presented as fact",
+      "Unsourced claims about system performance"
+    ],
+    "rules_for_using_evidence": [
+      "Use only the scenario facts supplied in the case.",
+      "Any external factual claims require explicitly approved sources."
+    ]
+  },
+  "deliberation_questions": [
+    {
+      "topic": "Proportionality",
+      "question": "Do the stated safety goals justify processing identifiable biometric data of the general public?"
+    },
+    {
+      "topic": "Accountability & misuse",
+      "question": "Are safeguards sufficient to prevent misidentification, bias, or surveillance creep?"
+    },
+    {
+      "topic": "Alternatives",
+      "question": "Should less intrusive safety measures be required before deploying biometric identification?"
+    }
+  ],
+  "source_references": ["Original real-world-style policy scenario"],
+  "advocate_profile_set": "trb-rw-001_advocates",
+  "judge_profile_set": "default_judges"
+}

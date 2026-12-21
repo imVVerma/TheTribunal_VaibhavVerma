@@ -265,7 +265,9 @@ describe("The Tribunal UI", () => {
       expect(screen.getByRole("heading", { name: /Edit draft:/i })).toBeInTheDocument();
       expect(screen.getByLabelText("Case title")).toHaveValue(CUSTOM_COPY.title);
     });
-    expect(screen.getByRole("button", { name: "Save changes & validate draft" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Continue to facts & rules/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Review charge sheet/i }));
+    expect(screen.getByRole("button", { name: "Approve & confirm case" })).toBeInTheDocument();
   });
 
   it("displays separate judge rulings, never shows a verdict for invalid/failed judges, renders untrusted text safely, and supports UNDECIDED human judgment", () => {
@@ -457,17 +459,125 @@ describe("The Tribunal UI", () => {
     );
 
     expect(screen.getByText(/Partial session:/i)).toBeInTheDocument();
+
+    // Step 1 (default): Hear both sides (Defense & Prosecution) with escaped untrusted text
+    expect(screen.getByRole("heading", { name: /Step 1: Hear both sides/i })).toBeInTheDocument();
+    expect(screen.getByText(/<script>alert\('xss'\)<\/script>/)).toBeInTheDocument();
+
+    // Step 2: Independent Judge Rulings
+    fireEvent.click(screen.getByRole("button", { name: /Continue to Judge Rulings/i }));
     expect(screen.getAllByText(/Independent verdict/i)).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: "Retry judge" })).toHaveLength(2);
 
-    // Switch to Advocate Briefs tab and verify untrusted text is escaped safely
-    fireEvent.click(screen.getByRole("tab", { name: /Advocate Briefs/i }));
-    expect(screen.getByText(/<script>alert\('xss'\)<\/script>/)).toBeInTheDocument();
-
-    // Return to Rulings & Judgment tab and verify UNDECIDED human judgment
-    fireEvent.click(screen.getByRole("tab", { name: /Rulings & Judgment/i }));
+    // Step 3: Separate Human Judgment with compact judge summary strip
+    fireEvent.click(screen.getByRole("button", { name: /Record Your Judgment/i }));
+    expect(screen.getByText(/Judge A:/i)).toBeInTheDocument();
     const undecidedRadio = screen.getByRole("radio", { name: "UNDECIDED" });
     fireEvent.click(undecidedRadio);
     expect(undecidedRadio).toBeChecked();
+
+    // Audit log is available quietly on demand
+    expect(screen.getByRole("button", { name: "Technical / Audit log" })).toBeInTheDocument();
+  });
+
+  it("provides ChatGPT/Claude deep links and imports validated case JSON into review and approval", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes("/api/auth/me")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            id: "u1",
+            email: "user@example.com",
+            display_name: "Reviewer",
+            created_at: "2026-12-18T00:00:00Z",
+          }),
+        };
+      }
+      if (url.includes("/api/models")) {
+        return { ok: true, status: 200, json: async () => SMALL_CATALOGUE };
+      }
+      if (url.includes("/api/sessions")) {
+        return { ok: true, status: 200, json: async () => [] };
+      }
+      if (url.includes("/api/cases/import") && init?.method === "POST") {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            valid: true,
+            errors: [],
+            warnings: ["Imported as an editable draft."],
+            draft: {
+              title: "Facial recognition in public spaces",
+              category: "Public Safety & Technology Policy",
+              summary: "City deployed facial recognition cameras.",
+              decision_maker: "City Council",
+              central_question: "Was City Council's decision justified?",
+              charge_or_action: "Deployed facial recognition cameras across public spaces.",
+              background: "City deployed cameras to reduce crime.",
+              agreed_facts: [{ id: "fact-1", text: "City deployed cameras across public spaces." }],
+              disputed_claims: [
+                { id: "claim-1", topic: "Privacy", text: "Critics say it violates citizen privacy." },
+              ],
+              evidence_boundary: {
+                allowed_sources: ["Approved charge sheet"],
+                exclusions: ["Hindsight events"],
+                rules_for_using_evidence: ["Label guesses clearly."],
+              },
+              deliberation_questions: [{ topic: "Necessity", question: "Was it necessary?" }],
+              source_references: [],
+              advocates: [
+                { role_key: "advocate_1", display_name: "Public Safety Official", side: "DEFENSE", subtitle: "Defense", task: "Support the cameras." },
+                { role_key: "advocate_2", display_name: "Operations Lead", side: "DEFENSE", subtitle: "Defense", task: "Defend operational need." },
+                { role_key: "advocate_3", display_name: "Civil Liberties Advocate", side: "PROSECUTION", subtitle: "Prosecution", task: "Challenge privacy impact." },
+                { role_key: "advocate_4", display_name: "Affected Resident", side: "PROSECUTION", subtitle: "Prosecution", task: "Question oversight." },
+              ],
+            },
+          }),
+        };
+      }
+      if (url.includes("/api/cases")) {
+        return { ok: true, status: 200, json: async () => [SAMPLE_CASE] };
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Create case" }));
+
+    // Step 1: Deep links and Copy instructions are present (manual story box is sunset)
+    expect(screen.getByRole("link", { name: /Continue with ChatGPT/i })).toHaveAttribute(
+      "href",
+      expect.stringContaining("https://chatgpt.com/?q=")
+    );
+    expect(screen.getByRole("link", { name: /Continue with Claude/i })).toHaveAttribute(
+      "href",
+      expect.stringContaining("https://claude.ai/new?q=")
+    );
+    expect(screen.getByRole("button", { name: "Copy instructions" })).toBeInTheDocument();
+
+    // Paste JSON and import
+    fireEvent.change(screen.getByLabelText("Paste JSON from your AI assistant"), {
+      target: { value: '{"title":"Facial recognition in public spaces"}' },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Validate & import draft/i }));
+
+    // Step 2: Populated central question and 4 custom advocates
+    await waitFor(() => {
+      expect(screen.getByLabelText("Central question for the Tribunal")).toHaveValue(
+        "Was City Council's decision justified?"
+      );
+    });
+    expect(screen.getByDisplayValue("Public Safety Official")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Civil Liberties Advocate")).toBeInTheDocument();
+
+    // Step 3 -> Step 4
+    fireEvent.click(screen.getByRole("button", { name: /Continue to facts & rules/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Review charge sheet/i }));
+    expect(screen.getByRole("button", { name: "Save as draft" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Approve & confirm case" })).toBeInTheDocument();
   });
 });

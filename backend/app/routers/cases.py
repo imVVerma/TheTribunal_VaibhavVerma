@@ -10,9 +10,16 @@ from app.schemas.case import (
     AdvocateProfileSet,
     CaseCreateRequest,
     CaseRecordOut,
+    CaseStructureRequest,
+    CaseStructureResponse,
     CaseUpdateRequest,
     CaseValidateRequest,
     CaseValidationReport,
+)
+from app.services.case_importer import (
+    CaseImportRequest,
+    CaseImportResponse,
+    parse_and_map_case_json,
 )
 from app.services.case_service import (
     create_user_case,
@@ -20,11 +27,12 @@ from app.services.case_service import (
     duplicate_case_for_user,
     get_readable_case,
     list_accessible_cases,
+    resolve_advocate_profile_set,
     to_case_out,
     update_user_case,
     validate_case_record,
 )
-from app.services.data_loader import get_advocate_profile_set
+from app.services.case_structuring import structure_case_from_story
 
 router = APIRouter(prefix="/api/cases", tags=["cases"])
 
@@ -46,6 +54,26 @@ def create_case(
 ) -> CaseRecordOut:
     """Create a new custom charge sheet owned by the authenticated user."""
     return to_case_out(create_user_case(db, current_user, payload))
+
+
+@router.post("/structure", response_model=CaseStructureResponse)
+def structure_case(
+    payload: CaseStructureRequest,
+    current_user: User = Depends(get_current_user),
+) -> CaseStructureResponse:
+    """Organize a plain-language case description into an editable draft via the structuring assistant."""
+    _ = current_user
+    return structure_case_from_story(payload)
+
+
+@router.post("/import", response_model=CaseImportResponse)
+def import_case(
+    payload: CaseImportRequest,
+    current_user: User = Depends(get_current_user),
+) -> CaseImportResponse:
+    """Deterministically parse, validate, and map imported case JSON (zero LLM calls)."""
+    _ = current_user
+    return parse_and_map_case_json(payload.raw_json)
 
 
 @router.get("/{case_id}", response_model=CaseRecordOut)
@@ -109,7 +137,7 @@ def get_case_advocates(
 ) -> AdvocateProfileSet:
     """Retrieve the four advocate profiles configured for this case."""
     record = get_readable_case(db, case_id, current_user)
-    profiles = get_advocate_profile_set(record.advocate_profile_set)
+    profiles = resolve_advocate_profile_set(record)
     if profiles is None:
         raise HTTPException(status_code=404, detail="Advocate profile set not found.")
     return profiles

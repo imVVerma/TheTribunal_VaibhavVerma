@@ -196,7 +196,12 @@ def test_duplicate_prepared_case_preserves_original_and_enforces_ownership(
     anon = TestClient(app)
     anon_list = anon.get("/api/cases")
     assert anon_list.status_code == 200
-    assert [c["case_id"] for c in anon_list.json()] == ["TRB-JS-001"]
+    assert {c["case_id"] for c in anon_list.json()} == {
+        "TRB-JS-001",
+        "TRB-HP-001",
+        "TRB-TM-001",
+        "TRB-RW-001",
+    }
     assert anon.get(f"/api/cases/{copy_code}").status_code == 401
 
 
@@ -230,3 +235,183 @@ def test_delete_case_protects_base_and_enforces_ownership(db_session: Session) -
 
     # Base case remains intact
     assert owner_client.get("/api/cases/TRB-JS-001").status_code == 200
+
+
+def test_structure_endpoint_and_custom_advocates_validation(db_session: Session) -> None:
+    client = TestClient(app)
+
+    # Structuring endpoint requires authentication
+    assert (
+        client.post(
+            "/api/cases/structure",
+            json={"description": "A city introduced facial recognition cameras across public spaces."},
+        ).status_code
+        == 401
+    )
+
+    _register_user(client, "story@example.com", "Storyteller")
+
+    # INVALID_INPUT for gibberish/too short
+    invalid_resp = client.post("/api/cases/structure", json={"description": "asdf"})
+    assert invalid_resp.status_code == 200
+    assert invalid_resp.json()["status"] == "INVALID_INPUT"
+    assert invalid_resp.json()["draft"] is None
+
+    # NEEDS_MORE_INFORMATION for brief description without conflict detail
+    needs_resp = client.post(
+        "/api/cases/structure",
+        json={"description": "A manager changed our office policy on Monday morning."},
+    )
+    assert needs_resp.status_code == 200
+    assert needs_resp.json()["status"] == "NEEDS_MORE_INFORMATION"
+    assert 1 <= len(needs_resp.json()["clarifying_questions"]) <= 3
+    assert needs_resp.json()["draft"] is None
+
+    structured = client.post(
+        "/api/cases/structure",
+        json={
+            "description": (
+                "A city government introduced facial recognition cameras across public spaces to reduce crime. "
+                "Some citizens believe it violates their privacy."
+            ),
+            "answers": {"decision_maker": "City Council"},
+        },
+    )
+    assert structured.status_code == 200
+    body = structured.json()
+    assert body["status"] == "READY"
+    assert body["is_mock"] is True
+    assert body["provider"] == "mock"
+    draft = body["draft"]
+    assert draft["decision_maker"] == "City Council"
+    assert len(draft["advocates"]) == 4
+    # Must never reuse Jon Snow / Tyrion / Daenerys / Grey Worm
+    names = {a["display_name"] for a in draft["advocates"]}
+    assert "Jon Snow" not in names
+    assert "Daenerys Targaryen" not in names
+
+    # Persist custom case with custom advocates
+    create_payload = {
+        "title": draft["title"],
+        "category": draft["category"],
+        "summary": draft["summary"],
+        "decision_maker": draft["decision_maker"],
+        "central_question": draft["central_question"],
+        "charge_or_action": draft["charge_or_action"],
+        "background": draft["background"],
+        "agreed_facts": draft["agreed_facts"],
+        "disputed_claims": draft["disputed_claims"],
+        "evidence_boundary": draft["evidence_boundary"],
+        "deliberation_questions": draft["deliberation_questions"],
+        "source_references": draft["source_references"],
+        "custom_advocates": draft["advocates"],
+    }
+    created = client.post("/api/cases", json=create_payload)
+    assert created.status_code == 201
+    case_code = created.json()["case_id"]
+    assert created.json()["is_confirmed"] is False
+
+    # Advocates endpoint returns the stored case-specific advocates
+    adv_resp = client.get(f"/api/cases/{case_code}/advocates")
+    assert adv_resp.status_code == 200
+    adv_names = [a["display_name"] for a in adv_resp.json()["advocates"]]
+    assert "Public Safety Official" in adv_names
+    assert "Civil Liberties Advocate" in adv_names
+
+    # Unapproved case cannot start a Tribunal session
+    blocked_session = client.post(
+        "/api/sessions",
+        json={
+            "case_id": case_code,
+            "mode": "SINGLE_MODEL_COURTROOM",
+            "single_model_id": "mock/advocate-alpha",
+        },
+    )
+    assert blocked_session.status_code == 400
+
+    # Validation rejects unbalanced sides (e.g. 3 Defense, 1 Prosecution)
+    bad_advs = [dict(a) for a in draft["advocates"]]
+    bad_advs[2]["side"] = "DEFENSE"
+    patched_bad = client.patch(f"/api/cases/{case_code}", json={"custom_advocates": bad_advs})
+    assert patched_bad.status_code == 200
+    bad_val = client.post(f"/api/cases/{case_code}/validate", json={"confirm": True})
+    assert bad_val.status_code == 200
+    assert bad_val.json()["valid"] is False
+    assert any("two defense" in e.lower() for e in bad_val.json()["errors"])
+
+    # Restore balanced advocates, validate, confirm, and run a full session
+    client.patch(f"/api/cases/{case_code}", json={"custom_advocates": draft["advocates"]})
+    ok_val = client.post(f"/api/cases/{case_code}/validate", json={"confirm": True})
+    assert ok_val.status_code == 200
+    assert ok_val.json()["valid"] is True
+
+    sess = client.post(
+        "/api/sessions",
+        json={
+            "case_id": case_code,
+            "mode": "SINGLE_MODEL_COURTROOM",
+            "single_model_id": "mock/advocate-alpha",
+        },
+    )
+    assert sess.status_code == 201
+    started = client.post(f"/api/sessions/{sess.json()['id']}/start")
+    assert started.status_code == 200
+    assert started.json()["status"] == "COMPLETED"
+    adv_runs = [r["display_name"] for r in started.json()["agent_runs"] if r["role_type"] == "ADVOCATE"]
+    assert "Public Safety Official" in adv_runs
+
+
+def test_case_json_import_handles_fences_errors_and_advocate_balance(db_session: Session) -> None:
+    client = TestClient(app)
+
+    # Unauthenticated import blocked
+    assert client.post("/api/cases/import", json={"raw_json": "{}"}).status_code == 401
+
+    _register_user(client, "importer@example.com", "Importer")
+
+    # Malformed JSON returns clear syntax error
+    bad_syntax = client.post("/api/cases/import", json={"raw_json": "{not valid json"})
+    assert bad_syntax.status_code == 200
+    assert bad_syntax.json()["valid"] is False
+    assert any("syntax" in e.lower() for e in bad_syntax.json()["errors"])
+
+    # Valid JSON wrapped in markdown fences parses and maps cleanly
+    fenced_payload = """Here is your case:
+```json
+{
+  "title": "Curfew on campus lawns",
+  "category": "Campus Policy",
+  "summary": "University restricts shared lawns after 10 PM following noise complaints.",
+  "decision_maker": "Dean of Students",
+  "central_question": "Was the 10 PM lawn curfew justified?",
+  "charge_or_action": "Imposed a blanket 10 PM curfew on all outdoor common lawns.",
+  "background": "Students gather on lawns in the evenings. Some hostel residents reported late-night noise.",
+  "agreed_facts": ["The lawns are shared spaces.", "The curfew applies to all students after 10 PM."],
+  "disputed_claims": [{"topic": "Proportionality", "text": "A blanket curfew is fairer than noise warnings."}],
+  "evidence_boundary": {
+    "allowed_sources": ["Campus circular and resident statements"],
+    "exclusions": ["Unverified social media rumors"]
+  },
+  "deliberation_questions": [{"topic": "Alternatives", "question": "Would targeted noise limits work better?"}],
+  "source_references": [],
+  "advocates": [
+    {"display_name": "Dean of Students", "side": "DEFENSE", "task": "Defend consistent rules for student safety and quiet."},
+    {"display_name": "Hostel Warden", "side": "DEFENSE", "task": "Protect sleep and exam preparation for residents."},
+    {"display_name": "Student Council Rep", "side": "PROSECUTION", "task": "Challenge the blanket restriction as disproportionate."},
+    {"display_name": "Cultural Club Lead", "side": "PROSECUTION", "task": "Defend shared community life and consultation."}
+  ]
+}
+```"""
+    ok_resp = client.post("/api/cases/import", json={"raw_json": fenced_payload})
+    assert ok_resp.status_code == 200
+    body = ok_resp.json()
+    assert body["valid"] is True
+    assert body["draft"]["title"] == "Curfew on campus lawns"
+    assert len(body["draft"]["advocates"]) == 4
+
+    # Unbalanced advocates rejected with explicit error
+    unbalanced = fenced_payload.replace('"PROSECUTION"', '"DEFENSE"', 1)
+    unbal_resp = client.post("/api/cases/import", json={"raw_json": unbalanced})
+    assert unbal_resp.status_code == 200
+    assert unbal_resp.json()["valid"] is False
+    assert any("2 defense and 2 prosecution" in e.lower() for e in unbal_resp.json()["errors"])

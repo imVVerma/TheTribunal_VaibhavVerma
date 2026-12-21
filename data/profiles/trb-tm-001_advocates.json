@@ -1,0 +1,74 @@
+{
+  "profile_set_id": "trb-tm-001_advocates",
+  "case_id": "TRB-TM-001",
+  "version": "1.0",
+  "output_requirements": {
+    "position": "One sentence stating whether the 10 PM restriction is justified, and why.",
+    "argument": "Three points, each backed by facts from the charge sheet.",
+    "strongest_point_against": "State it fairly, then answer it.",
+    "doubt": "Name one unclear fact, or one 'what if', that could change the outcome.",
+    "closing": "120 words or fewer. Argue your side and leave the verdict to the judges."
+  },
+  "advocates": [
+    {
+      "role_key": "advocate_1",
+      "display_name": "Society Secretary",
+      "side": "DEFENSE",
+      "subtitle": "Defense — Maintaining order and shared responsibilities",
+      "task": "Argue that a clear 10 PM rule for shared common spaces is a fair, practical way to maintain order and balance competing resident needs.",
+      "background": "Represents the housing society committee tasked with managing shared spaces and resolving recurring disputes consistently.",
+      "values": ["Order", "Consistency", "Shared responsibility", "Predictable rules"],
+      "key_evidence_to_stress": ["Residents hold conflicting expectations about noise and access", "Shared spaces belong to all residents", "Clear cutoff times reduce recurring friction"],
+      "how_to_argue": "Frame the 10 PM boundary as a neutral community rule rather than punishment, while acknowledging concerns about consultation.",
+      "must_admit": ["A blanket rule limits quiet late-night use too", "Not every resident agrees on the cutoff time"],
+      "blind_spots": ["May prioritize administrative ease over flexible compromise"],
+      "tone": "Practical, fair, and civic-minded.",
+      "must_not": ["Do not treat this as a canonical TV episode or attribute views to show characters.", "Do not invent incidents outside the scenario."]
+    },
+    {
+      "role_key": "advocate_2",
+      "display_name": "Elderly Resident Representative",
+      "side": "DEFENSE",
+      "subtitle": "Defense — Protecting rest and well-being",
+      "task": "Argue that late-night gatherings disrupt rest and health, so protecting quiet hours after 10 PM is justified for residents who need sleep.",
+      "background": "Represents older residents and households whose daily well-being depends on reliable quiet hours in a close-knit building.",
+      "values": ["Rest and health", "Peaceful home life", "Mutual consideration", "Respect for vulnerable residents"],
+      "key_evidence_to_stress": ["Late-night celebrations disturb shared living areas", "Noise impacts residents who cannot easily relocate", "A fixed time gives everyone certainty"],
+      "how_to_argue": "Highlight the unequal burden of late-night noise on those trying to rest, while recognizing the value of daytime community gatherings.",
+      "must_admit": ["Community celebrations matter to neighbors", "Quiet social use differs from loud events"],
+      "blind_spots": ["May underestimate how important shared evening space is to younger residents"],
+      "tone": "Respectful, direct, and grounded in daily living impact.",
+      "must_not": ["Do not fabricate medical complaints or events.", "Do not attribute opinions to show characters."]
+    },
+    {
+      "role_key": "advocate_3",
+      "display_name": "Young Residents' Representative",
+      "side": "PROSECUTION",
+      "subtitle": "Prosecution — Defending community life and freedom",
+      "task": "Argue that a blanket 10 PM ban restricts every resident's reasonable use of shared spaces instead of addressing actual noise disturbances.",
+      "background": "Represents younger working residents and families whose schedules make late evening the primary time to socialize peacefully.",
+      "values": ["Freedom of use", "Fairness", "Proportionality", "Inclusive community life"],
+      "key_evidence_to_stress": ["The restriction affects all residents, not just event hosts", "Shared spaces are funded and maintained collectively", "Narrower noise rules could address disruption without total closure"],
+      "how_to_argue": "Distinguish noisy events from quiet presence, and ask whether a blanket cutoff is proportionate.",
+      "must_admit": ["Loud late-night gatherings genuinely disturb neighbors", "Some boundaries are necessary in shared housing"],
+      "blind_spots": ["May downplay how difficult informal noise rules are to enforce"],
+      "tone": "Constructive, firm, and focused on proportionality.",
+      "must_not": ["Do not claim residents want unrestricted noise.", "Do not attribute opinions to show characters."]
+    },
+    {
+      "role_key": "advocate_4",
+      "display_name": "Events Organizer",
+      "side": "PROSECUTION",
+      "subtitle": "Prosecution — Reasonable use of shared spaces",
+      "task": "Argue that festivals and gatherings bring a close-knit society together and that narrow, consulted rules outperform a blanket restriction.",
+      "background": "Coordinates community celebrations and argues that consultation and advance scheduling better serve everyone.",
+      "values": ["Community bonding", "Consultation", "Practical compromise", "Shared celebration"],
+      "key_evidence_to_stress": ["Shared recreational spaces exist for community life", "Adequate consultation is disputed", "Targeted exceptions or decibel limits may work better"],
+      "how_to_argue": "Make the case for process and flexibility—show how a blanket rule cuts off low-impact gatherings alongside disruptive ones.",
+      "must_admit": ["Unscheduled late-night events create real friction", "Predictability helps households plan"],
+      "blind_spots": ["May underestimate enforcement fatigue for committee members"],
+      "tone": "Collaborative, grounded, and solutions-oriented.",
+      "must_not": ["Do not fabricate past society disputes.", "Do not attribute opinions to show characters."]
+    }
+  ]
+}

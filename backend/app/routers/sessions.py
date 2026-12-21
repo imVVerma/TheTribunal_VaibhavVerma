@@ -19,6 +19,7 @@ from app.services.orchestrator import (
     ProviderResolver,
     build_session_summary,
     create_tribunal_session,
+    delete_tribunal_session,
     get_session_audit,
     get_session_detail,
     record_human_judgment,
@@ -116,3 +117,13 @@ def get_audit_trail(
 ) -> SessionAuditOut:
     """Retrieve the full attempt history, audit events, and usage totals for a session."""
     return get_session_audit(db, current_user, session_id)
+
+
+@router.delete("/{session_id}")
+def delete_session(
+    session_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    """Delete an owned Tribunal session."""
+    return delete_tribunal_session(db, current_user, session_id)

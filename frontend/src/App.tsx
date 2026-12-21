@@ -364,6 +364,7 @@ export function App() {
               error={sessionsError}
               onRequireAuth={() => openAuth("login")}
               onSelectSession={(id) => void handleSelectSession(id)}
+              onSessionsChanged={refreshSessions}
             />
           ))}
 
