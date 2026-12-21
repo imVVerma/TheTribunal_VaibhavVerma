@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "./api/client";
 import { AuthPanel } from "./components/AuthPanel";
 import { CaseBuilderView } from "./components/CaseBuilderView";
@@ -21,6 +21,8 @@ export function App() {
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [user, setUser] = useState<UserPublic | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
 
   const [cases, setCases] = useState<ChargeSheet[]>([]);
   const [casesLoading, setCasesLoading] = useState(true);
@@ -64,7 +66,10 @@ export function App() {
   useEffect(() => {
     api
       .getMe()
-      .then((me) => setUser(me))
+      .then((me) => {
+        setUser(me);
+        setView((current) => (current === "home" ? "cases" : current));
+      })
       .catch(() => setUser(null));
     api
       .getModels()
@@ -99,8 +104,29 @@ export function App() {
     setView("auth");
   }
 
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    function handlePointerDown(event: MouseEvent) {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(event.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setAccountMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [accountMenuOpen]);
+
   async function handleLogout() {
     setLoggingOut(true);
+    setAccountMenuOpen(false);
     try {
       await api.logout();
       setUser(null);
@@ -126,7 +152,8 @@ export function App() {
             onClick={() => {
               setEditingCase(null);
               setSelectedCaseId(null);
-              setView("home");
+              setActiveSession(null);
+              setView(user ? "cases" : "home");
             }}
           >
             <span className="brand-mark" aria-hidden="true">
@@ -138,86 +165,94 @@ export function App() {
             </span>
           </button>
 
-          <nav aria-label="Primary navigation" className="nav-center">
-            <ul className="nav-links">
-              <li>
-                <button
-                  type="button"
-                  className="nav-link"
-                  aria-current={view === "home" ? "page" : undefined}
-                  onClick={() => {
-                    setEditingCase(null);
-                    setView("home");
-                  }}
-                >
-                  Overview
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  className="nav-link"
-                  aria-current={view === "cases" ? "page" : undefined}
-                  onClick={() => {
-                    setEditingCase(null);
-                    setView("cases");
-                  }}
-                >
-                  Cases
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  className="nav-link"
-                  aria-current={view === "create" ? "page" : undefined}
-                  onClick={() => {
-                    setEditingCase(null);
-                    setView("create");
-                  }}
-                >
-                  Create case
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  className="nav-link"
-                  aria-current={view === "sessions" ? "page" : undefined}
-                  onClick={() => {
-                    setActiveSession(null);
-                    setView("sessions");
-                  }}
-                >
-                  Sessions
-                </button>
-              </li>
-            </ul>
-          </nav>
+          {user && (
+            <nav aria-label="Primary navigation" className="nav-center">
+              <ul className="nav-links">
+                <li>
+                  <button
+                    type="button"
+                    className="nav-link"
+                    aria-current={view === "cases" ? "page" : undefined}
+                    onClick={() => {
+                      setEditingCase(null);
+                      setView("cases");
+                    }}
+                  >
+                    Cases
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    className="nav-link"
+                    aria-current={view === "create" ? "page" : undefined}
+                    onClick={() => {
+                      setEditingCase(null);
+                      setView("create");
+                    }}
+                  >
+                    Create case
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    className="nav-link"
+                    aria-current={view === "sessions" ? "page" : undefined}
+                    onClick={() => {
+                      setActiveSession(null);
+                      setView("sessions");
+                    }}
+                  >
+                    Sessions
+                  </button>
+                </li>
+              </ul>
+            </nav>
+          )}
 
           <div className="nav-auth">
             {user ? (
-              <>
-                <span className="user-chip" title={user.email}>
+              <div className="account-menu" ref={accountMenuRef}>
+                <button
+                  type="button"
+                  className="user-chip-button"
+                  aria-haspopup="menu"
+                  aria-expanded={accountMenuOpen}
+                  onClick={() => setAccountMenuOpen((open) => !open)}
+                >
                   <span className="user-avatar" aria-hidden="true">
                     {user.display_name.slice(0, 1).toUpperCase()}
                   </span>
                   <span className="user-name">{user.display_name}</span>
-                </span>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => void handleLogout()}
-                  disabled={loggingOut}
-                >
-                  {loggingOut ? "Logging out..." : "Log out"}
+                  <span className="user-caret" aria-hidden="true">
+                    ▾
+                  </span>
                 </button>
-              </>
+
+                {accountMenuOpen && (
+                  <div className="account-dropdown" role="menu" aria-label="Account menu">
+                    <div className="account-dropdown-header">
+                      <span className="account-dropdown-name">{user.display_name}</span>
+                      <span className="account-dropdown-email">{user.email}</span>
+                    </div>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="account-dropdown-item"
+                      onClick={() => void handleLogout()}
+                      disabled={loggingOut}
+                    >
+                      {loggingOut ? "Logging out..." : "Log out"}
+                    </button>
+                  </div>
+                )}
+              </div>
             ) : (
               <>
                 <button
                   type="button"
-                  className="btn btn-ghost btn-sm"
+                  className="btn btn-secondary btn-sm"
                   onClick={() => openAuth("login")}
                 >
                   Log in
@@ -239,20 +274,30 @@ export function App() {
         {view === "home" && (
           <LandingView
             featuredCase={featuredCase}
-            isAuthenticated={Boolean(user)}
             onExploreCases={() => {
+              if (!user) {
+                openAuth("login");
+                return;
+              }
               setSelectedCaseId(null);
               setView("cases");
             }}
             onOpenFeaturedCase={(caseId) => {
+              if (!user) {
+                openAuth("login");
+                return;
+              }
               setSelectedCaseId(caseId);
               setView("cases");
             }}
             onCreateCase={() => {
+              if (!user) {
+                openAuth("login");
+                return;
+              }
               setEditingCase(null);
               setView("create");
             }}
-            onOpenAuth={openAuth}
           />
         )}
 
@@ -342,9 +387,6 @@ export function App() {
         <div className="footer-inner">
           <span className="small muted">
             The Tribunal — Four isolated advocates, three independent judges, one human verdict.
-          </span>
-          <span className="small muted">
-            No combined AI verdicts · Explicit failure states · Full audit trail
           </span>
         </div>
       </footer>

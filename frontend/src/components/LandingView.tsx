@@ -2,11 +2,9 @@ import type { ChargeSheet } from "../types/tribunal";
 
 interface LandingViewProps {
   featuredCase: ChargeSheet | null;
-  isAuthenticated: boolean;
   onExploreCases: () => void;
   onOpenFeaturedCase: (caseId: string) => void;
   onCreateCase: () => void;
-  onOpenAuth: (mode: "login" | "register") => void;
 }
 
 const PIPELINE_STEPS = [
@@ -38,11 +36,9 @@ const PIPELINE_STEPS = [
 
 export function LandingView({
   featuredCase,
-  isAuthenticated,
   onExploreCases,
   onOpenFeaturedCase,
   onCreateCase,
-  onOpenAuth,
 }: LandingViewProps) {
   return (
     <div className="landing-stack">
@@ -64,15 +60,6 @@ export function LandingView({
           <button type="button" className="btn btn-secondary btn-lg" onClick={onCreateCase}>
             Create a custom case
           </button>
-          {!isAuthenticated && (
-            <button
-              type="button"
-              className="btn-link hero-signin-link"
-              onClick={() => onOpenAuth("login")}
-            >
-              Sign in to save sessions
-            </button>
-          )}
         </div>
       </section>
 

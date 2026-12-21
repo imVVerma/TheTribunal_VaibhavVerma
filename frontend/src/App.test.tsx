@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { SessionDetailView } from "./components/SessionDetailView";
@@ -64,13 +64,71 @@ const SMALL_CATALOGUE: ModelCatalogueOut = {
 };
 
 describe("The Tribunal UI", () => {
-  it("supports two-step Library->Workspace navigation, prominent filter toolbar, tabbed charge-sheet review, and blocks Multi-Model Room when <7 models exist", async () => {
+  it("gates landing actions and hides nav links when signed out", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
         if (url.includes("/api/auth/me")) {
           return { ok: false, status: 401, json: async () => ({ detail: "Unauthorized" }) };
+        }
+        if (url.includes("/api/models")) {
+          return { ok: true, status: 200, json: async () => SMALL_CATALOGUE };
+        }
+        if (url.includes("/api/cases")) {
+          return { ok: true, status: 200, json: async () => [SAMPLE_CASE] };
+        }
+        return { ok: false, status: 404, json: async () => ({}) };
+      })
+    );
+
+    render(<App />);
+
+    // Signed-out navbar shows only brand + Log in + Sign up
+    expect(screen.getByRole("button", { name: /The Tribunal/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Log in" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign up" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Primary navigation" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Sign in to save sessions/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/No combined AI verdicts/i)).not.toBeInTheDocument();
+
+    // Clicking Explore Case Library redirects to auth
+    fireEvent.click(screen.getByRole("button", { name: /Explore Case Library/i }));
+    expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+
+    // Back home and click Create a custom case -> auth
+    fireEvent.click(screen.getByRole("button", { name: /The Tribunal/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Create a custom case" }));
+    expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+
+    // Back home and wait for featured case -> Inspect charge sheet -> auth
+    fireEvent.click(screen.getByRole("button", { name: /The Tribunal/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Inspect charge sheet/i })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Inspect charge sheet/i }));
+    expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+  });
+
+  it("supports two-step Library->Workspace navigation, prominent filter toolbar, tabbed charge-sheet review, and blocks Multi-Model Room when <7 models exist", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/api/auth/me")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              id: "u1",
+              email: "user@example.com",
+              display_name: "Reviewer",
+              created_at: "2026-12-18T00:00:00Z",
+            }),
+          };
+        }
+        if (url.includes("/api/sessions")) {
+          return { ok: true, status: 200, json: async () => [] };
         }
         if (url.includes("/api/models")) {
           return { ok: true, status: 200, json: async () => SMALL_CATALOGUE };
@@ -90,17 +148,11 @@ describe("The Tribunal UI", () => {
 
     render(<App />);
 
-    // Default view is the landing page with navbar auth buttons (no Account pill)
-    expect(screen.getByRole("button", { name: /The Tribunal/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Log in" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Sign up" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Account" })).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: /Test hard decisions in a courtroom/i })
-    ).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: /Explore Case Library/i }));
-
+    await waitFor(() => {
+      expect(screen.getByRole("navigation", { name: "Primary navigation" })).toBeInTheDocument();
+    });
+    // Signed-in users land directly on Cases with no Overview tab
+    expect(screen.queryByRole("button", { name: "Overview" })).not.toBeInTheDocument();
     expect(screen.getByRole("search", { name: "Filter cases" })).toBeInTheDocument();
 
     await waitFor(() => {
@@ -114,8 +166,13 @@ describe("The Tribunal UI", () => {
     expect(screen.queryByRole("tab", { name: /Agreed Facts/i })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Open workspace/i }));
 
-    // Step 2: Workspace shows Back button, pinned central question, tabbed sections, and mode selector
-    expect(screen.getByRole("button", { name: /Back to Case Library/i })).toBeInTheDocument();
+    // Step 2: Workspace shows breadcrumb, pinned central question, tabbed sections, and launch panel
+    const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(breadcrumb).toBeInTheDocument();
+    expect(screen.getByText("Needs 7 models")).toBeInTheDocument();
+    expect(screen.getByText(/Confirm you've reviewed the charge sheet to start/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Start Tribunal/i })).toBeDisabled();
+
     const factsTab = screen.getByRole("tab", { name: "Agreed Facts (1)" });
     const claimsTab = screen.getByRole("tab", { name: "Disputed Claims (1)" });
 
@@ -128,8 +185,8 @@ describe("The Tribunal UI", () => {
     const multiRadio = screen.getByRole("radio", { name: /Multi-Model Room/i });
     expect(multiRadio).toBeDisabled();
 
-    // Returning to library restores cards
-    fireEvent.click(screen.getByRole("button", { name: /Back to Case Library/i }));
+    // Returning to library via breadcrumb restores cards
+    fireEvent.click(within(breadcrumb).getByRole("button", { name: "Cases" }));
     expect(screen.getByRole("button", { name: /Open workspace/i })).toBeInTheDocument();
   });
 
@@ -175,15 +232,25 @@ describe("The Tribunal UI", () => {
 
     render(<App />);
 
-    // Navigate from landing page to Cases
-    fireEvent.click(screen.getByRole("button", { name: "Cases" }));
+    // Navigate from landing page to Cases once signed-in navbar appears
+    fireEvent.click(await screen.findByRole("button", { name: "Cases" }));
+
+    // Log out is tucked inside the account dropdown, not shown directly in navbar
+    expect(screen.queryByRole("menuitem", { name: "Log out" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Reviewer/i }));
+    expect(screen.getByRole("menuitem", { name: "Log out" })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("menuitem", { name: "Log out" })).not.toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
     });
 
-    // Inline delete confirmation removes the copy while keeping the base case
+    // Inline delete confirmation hides Open workspace and Edit on that card
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(screen.getByRole("button", { name: "Confirm delete" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Confirm delete" }));
 
     await waitFor(() => {
@@ -390,10 +457,15 @@ describe("The Tribunal UI", () => {
     );
 
     expect(screen.getByText(/Partial session:/i)).toBeInTheDocument();
-    expect(screen.getByText(/<script>alert\('xss'\)<\/script>/)).toBeInTheDocument();
     expect(screen.getAllByText(/Independent verdict/i)).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: "Retry judge" })).toHaveLength(2);
 
+    // Switch to Advocate Briefs tab and verify untrusted text is escaped safely
+    fireEvent.click(screen.getByRole("tab", { name: /Advocate Briefs/i }));
+    expect(screen.getByText(/<script>alert\('xss'\)<\/script>/)).toBeInTheDocument();
+
+    // Return to Rulings & Judgment tab and verify UNDECIDED human judgment
+    fireEvent.click(screen.getByRole("tab", { name: /Rulings & Judgment/i }));
     const undecidedRadio = screen.getByRole("radio", { name: "UNDECIDED" });
     fireEvent.click(undecidedRadio);
     expect(undecidedRadio).toBeChecked();
