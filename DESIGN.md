@@ -215,3 +215,12 @@ The audit view should help a reviewer understand what happened without requiring
 - [ ] The user's judgment is clearly distinct from AI output.
 - [ ] The interface works with keyboard navigation and narrow screens.
 - [ ] Color is not the only status indicator.
+
+
+## Update (feature/expt) — UI/UX Simplification & Guided Builder
+
+- Public landing page shown when signed out; signed-in users land directly on `Cases` with no `Overview` tab.
+- Account menu dropdown handles logout cleanly.
+- Case Library handles duplicate/edit/delete (with inline confirmation hiding other card actions); the 2-column Workspace stays focused on reading and launching.
+- Session Detail uses 3 tabs (`Rulings & Judgment` default, collapsible `Advocate Briefs (4)`, and `Audit Trail`).
+- `CaseBuilderView.tsx` uses a 4-step guided flow: Describe situation → Question & advocates → Facts & rules → Review & approve.

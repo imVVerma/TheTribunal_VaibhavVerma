@@ -71,6 +71,7 @@ export interface ChargeSheet {
   deliberation_questions: DeliberationQuestion[];
   source_references: string[];
   advocate_profile_set: string;
+  custom_advocates?: AdvocateProfile[] | null;
   judge_profile_set: string;
   owner_user_id?: string | null;
   source_case_id?: string | null;
@@ -94,6 +95,7 @@ export interface CaseCreateInput {
   evidence_boundary: EvidenceBoundary;
   deliberation_questions: DeliberationQuestion[];
   source_references: string[];
+  custom_advocates?: AdvocateProfile[];
 }
 
 export interface CaseValidationReport {
@@ -111,6 +113,57 @@ export interface AdvocateProfile {
   side: "DEFENSE" | "PROSECUTION";
   subtitle: string;
   task: string;
+  background?: string;
+  values?: string[];
+  key_evidence_to_stress?: string[];
+  how_to_argue?: string;
+  must_admit?: string[];
+  blind_spots?: string[];
+  tone?: string;
+  must_not?: string[];
+}
+
+export interface ClarifyingQuestion {
+  id: string;
+  question: string;
+  hint: string;
+  options: string[];
+}
+
+export interface CaseStructureDraft {
+  title: string;
+  category: string;
+  summary: string;
+  decision_maker: string;
+  central_question: string;
+  charge_or_action: string;
+  background: string;
+  agreed_facts: FactItem[];
+  disputed_claims: ClaimItem[];
+  evidence_boundary: EvidenceBoundary;
+  deliberation_questions: DeliberationQuestion[];
+  source_references: string[];
+  advocates: AdvocateProfile[];
+}
+
+export type StructureStatus = "READY" | "NEEDS_MORE_INFORMATION" | "INVALID_INPUT";
+
+export interface CaseImportResponse {
+  valid: boolean;
+  errors: string[];
+  warnings: string[];
+  draft: CaseStructureDraft | null;
+}
+
+export interface CaseStructureResponse {
+  status: StructureStatus;
+  is_mock: boolean;
+  provider: string;
+  assistant_note: string;
+  missing_reason: string;
+  clarifying_questions: ClarifyingQuestion[];
+  warnings: string[];
+  draft: CaseStructureDraft | null;
 }
 
 export interface AdvocateProfileSet {

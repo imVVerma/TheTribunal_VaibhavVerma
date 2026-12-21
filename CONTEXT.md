@@ -206,3 +206,10 @@ Do not invent answers to these questions:
 - How many repeated runs per mode are feasible?
 - Which hosting provider and database service will be used?
 - Confirm with the instructor that Antigravity is acceptable (course materials mention OpenCode). `AUDIT_LOG.md` is maintained in-repo to ensure the agent-work record is preserved regardless of tool.
+
+
+## Update (feature/expt) — Case Creation Philosophy
+
+- Users explain the situation naturally; The Tribunal helps structure it; users retain full control and must explicitly approve before submission.
+- Case-specific advocate profiles are stored per custom case (`cases.custom_advocates`) so unrelated cases never reuse Jon Snow, Tyrion, Daenerys, or Grey Worm.
+- Structural validation confirms completeness and balanced sides (2 Defense / 2 Prosecution), never factual truth.

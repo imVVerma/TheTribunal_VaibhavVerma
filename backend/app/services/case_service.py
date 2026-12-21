@@ -9,6 +9,9 @@ from sqlalchemy.orm import Session
 from app.dependencies.auth import require_owner
 from app.models.entities import AuditEvent, CaseRecord, TribunalSession, User
 from app.schemas.case import (
+    AdvocateProfile,
+    AdvocateProfileSet,
+    AdvocateSide,
     CaseCreateRequest,
     CaseRecordOut,
     CaseType,
@@ -19,6 +22,30 @@ from app.schemas.case import (
     EvidenceBoundary,
     FactItem,
 )
+from app.services.data_loader import get_advocate_profile_set
+
+
+DEFAULT_ADVOCATE_OUTPUT_REQUIREMENTS = {
+    "position": "One sentence stating whether the action was justified and why.",
+    "argument": "Three points, each backed by facts from the charge sheet.",
+    "strongest_point_against": "State it fairly, then answer it.",
+    "doubt": "Name one unclear fact or 'what if' that could change the outcome.",
+    "closing": "120 words or fewer. Argue your side and leave the verdict to the judges.",
+}
+
+
+def resolve_advocate_profile_set(record: CaseRecord) -> AdvocateProfileSet | None:
+    """Return case-specific custom advocates if stored, otherwise the named profile set."""
+    if record.custom_advocates:
+        advocates = [AdvocateProfile.model_validate(item) for item in record.custom_advocates]
+        return AdvocateProfileSet(
+            profile_set_id=f"custom-{record.case_code.lower()}",
+            case_id=record.case_code,
+            version=record.version,
+            output_requirements=DEFAULT_ADVOCATE_OUTPUT_REQUIREMENTS,
+            advocates=advocates,
+        )
+    return get_advocate_profile_set(record.advocate_profile_set)
 
 
 def to_case_out(record: CaseRecord) -> CaseRecordOut:
@@ -48,6 +75,11 @@ def to_case_out(record: CaseRecord) -> CaseRecordOut:
         ],
         source_references=list(record.source_references),
         advocate_profile_set=record.advocate_profile_set,
+        custom_advocates=(
+            [AdvocateProfile.model_validate(a) for a in record.custom_advocates]
+            if record.custom_advocates
+            else None
+        ),
         judge_profile_set=record.judge_profile_set,
         owner_user_id=record.owner_user_id,
         source_case_id=record.source_case_id,
@@ -146,6 +178,11 @@ def create_user_case(db: Session, current_user: User, payload: CaseCreateRequest
         deliberation_questions=[q.model_dump() for q in payload.deliberation_questions],
         source_references=[r.strip() for r in payload.source_references if r.strip()],
         advocate_profile_set="generic_advocates",
+        custom_advocates=(
+            [a.model_dump(mode="json") for a in payload.custom_advocates]
+            if payload.custom_advocates
+            else None
+        ),
         judge_profile_set="default_judges",
         is_confirmed=False,
     )
@@ -201,6 +238,12 @@ def update_user_case(
             ]
         elif field == "source_references":
             record.source_references = [str(r).strip() for r in value if str(r).strip()]
+        elif field == "custom_advocates":
+            record.custom_advocates = (
+                [AdvocateProfile.model_validate(a).model_dump(mode="json") for a in value]
+                if value is not None
+                else None
+            )
         elif isinstance(value, str):
             setattr(record, field, value.strip())
         else:
@@ -253,6 +296,7 @@ def duplicate_case_for_user(
         deliberation_questions=list(source_record.deliberation_questions),
         source_references=list(source_record.source_references),
         advocate_profile_set=source_record.advocate_profile_set,
+        custom_advocates=list(source_record.custom_advocates) if source_record.custom_advocates else None,
         judge_profile_set=source_record.judge_profile_set,
         is_confirmed=False,
     )
@@ -310,6 +354,18 @@ def validate_case_record(
 
     if not record.deliberation_questions:
         errors.append("At least one deliberation question is required.")
+
+    if record.custom_advocates is not None:
+        if len(record.custom_advocates) != 4:
+            errors.append("Exactly four advocate profiles are required.")
+        else:
+            parsed_advs = [AdvocateProfile.model_validate(a) for a in record.custom_advocates]
+            defense_count = sum(1 for a in parsed_advs if a.side == AdvocateSide.DEFENSE)
+            prosecution_count = sum(1 for a in parsed_advs if a.side == AdvocateSide.PROSECUTION)
+            if defense_count != 2 or prosecution_count != 2:
+                errors.append(
+                    "Four advocate profiles must include two Defense and two Prosecution perspectives."
+                )
 
     valid = len(errors) == 0
 

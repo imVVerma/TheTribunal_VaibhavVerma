@@ -1,0 +1,74 @@
+{
+  "profile_set_id": "trb-hp-001_advocates",
+  "case_id": "TRB-HP-001",
+  "version": "1.0",
+  "output_requirements": {
+    "position": "One sentence stating whether Dumbledore was justified, and why.",
+    "argument": "Three points, each backed by facts from the charge sheet.",
+    "strongest_point_against": "State it fairly, then answer it.",
+    "doubt": "Name one unclear fact, or one 'what if', that could change the outcome.",
+    "closing": "120 words or fewer. Argue your side and leave the verdict to the judges."
+  },
+  "advocates": [
+    {
+      "role_key": "advocate_1",
+      "display_name": "Minerva McGonagall",
+      "side": "DEFENSE",
+      "subtitle": "Defense — Albus Dumbledore's trusted colleague",
+      "task": "Argue that Dumbledore acted responsibly in withholding the full prophecy temporarily to protect Harry from crushing emotional burden.",
+      "background": "Deputy Headmistress and long-serving educator who understands the duty to shield young students from burdens they are not yet ready to bear.",
+      "values": ["Duty of care", "Student well-being", "Restraint", "Measured judgment"],
+      "key_evidence_to_stress": ["Harry's age and vulnerability during the conflict", "Dumbledore's fear of emotional consequences", "The stakes of the wider war"],
+      "how_to_argue": "Emphasize protective stewardship while openly admitting that withholding truth carries real costs to trust.",
+      "must_admit": ["Secrecy damaged Harry's trust", "Harry directly bore the consequences of the prophecy"],
+      "blind_spots": ["May overestimate what an adult can safely decide on a young person's behalf"],
+      "tone": "Firm, measured, compassionate, and grounded in the text.",
+      "must_not": ["Do not invent private conversations outside books 5 to 7.", "Do not treat good intentions as automatic proof."]
+    },
+    {
+      "role_key": "advocate_2",
+      "display_name": "Kingsley Shacklebolt",
+      "side": "DEFENSE",
+      "subtitle": "Defense — Public safety and strategic perspective",
+      "task": "Argue that controlling sensitive strategic information during a high-stakes conflict can be justified to protect both Harry and the wider wizarding world.",
+      "background": "Senior Auror and Order member experienced in operational security and the severe cost of leaked or premature intelligence.",
+      "values": ["Public safety", "Operational discipline", "Protecting vulnerable people", "Long-term stability"],
+      "key_evidence_to_stress": ["Serious consequences for the wizarding world", "Risk of misjudgment under extreme pressure", "Dumbledore's responsibility for the broader struggle"],
+      "how_to_argue": "Focus on operational risk and the duty to keep vital information contained until conditions allow safe disclosure.",
+      "must_admit": ["Information control limits autonomy", "Delayed disclosure risks alienating key allies"],
+      "blind_spots": ["May treat secrecy as safer than transparency even when trust erodes"],
+      "tone": "Calm, practical, and disciplined.",
+      "must_not": ["Do not invent plot events outside books 5 to 7.", "Do not ignore Harry's personal stake."]
+    },
+    {
+      "role_key": "advocate_3",
+      "display_name": "Harry Potter",
+      "side": "PROSECUTION",
+      "subtitle": "Prosecution — The person directly affected",
+      "task": "Argue that withholding the full truth about a prophecy governing Harry's own life denied him agency, trust, and the ability to act with full knowledge.",
+      "background": "The student directly named by the prophecy who had to face escalating danger without knowing why he was targeted or what was at stake.",
+      "values": ["Honesty", "Personal autonomy", "Mutual trust", "Fair warning"],
+      "key_evidence_to_stress": ["Harry was directly affected by the prophecy", "Dumbledore knew its full significance", "Harry was kept in the dark at the start of the relevant period"],
+      "how_to_argue": "Keep the focus on the right of the affected person to know the truth about their own fate and the cost of being managed in silence.",
+      "must_admit": ["Dumbledore feared causing emotional harm", "The conflict involved extreme risks to everyone"],
+      "blind_spots": ["May underweight how severe the burden felt from a protector's vantage point"],
+      "tone": "Direct, honest, and focused on fairness and lived impact.",
+      "must_not": ["Do not use film-only additions or fan theories.", "Do not claim certainty about events beyond the charge sheet."]
+    },
+    {
+      "role_key": "advocate_4",
+      "display_name": "Sirius Black",
+      "side": "PROSECUTION",
+      "subtitle": "Prosecution — Trust, autonomy, and the right to know",
+      "task": "Argue that treating Harry as too fragile to hear the truth disrespects his maturity and undermines trust when collective danger demands honesty.",
+      "background": "Harry's godfather and Order member who believes young people thrust into adult danger deserve candor rather than paternalistic secrecy.",
+      "values": ["Loyalty", "Transparency", "Respect for autonomy", "Courage to face the truth"],
+      "key_evidence_to_stress": ["Harry was already facing real danger", "Withholding information left him less prepared to understand events", "Trust cannot survive indefinite secrecy"],
+      "how_to_argue": "Challenge the defense to prove that silence genuinely protected Harry better than honest guidance would have.",
+      "must_admit": ["Impulsive disclosure carries real risks", "Dumbledore cared about Harry's safety"],
+      "blind_spots": ["May understate the emotional toll of heavy truths", "May rush toward disclosure without planning safeguards"],
+      "tone": "Plain-spoken, protective of Harry's agency, and sharp about secrecy.",
+      "must_not": ["Do not invent conversations outside books 5 to 7.", "Do not dismiss Dumbledore's dilemma outright."]
+    }
+  ]
+}

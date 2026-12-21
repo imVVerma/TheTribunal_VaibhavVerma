@@ -2,6 +2,8 @@ import type {
   AdvocateProfileSet,
   AuthResponse,
   CaseCreateInput,
+  CaseImportResponse,
+  CaseStructureResponse,
   CaseValidationReport,
   ChargeSheet,
   CourtroomMode,
@@ -77,6 +79,21 @@ export const api = {
   getCase: (caseId: string) => apiFetch<ChargeSheet>(`/api/cases/${encodeURIComponent(caseId)}`),
   createCase: (payload: CaseCreateInput) =>
     apiFetch<ChargeSheet>("/api/cases", { method: "POST", body: JSON.stringify(payload) }),
+  importCaseJson: (raw_json: string) =>
+    apiFetch<CaseImportResponse>("/api/cases/import", {
+      method: "POST",
+      body: JSON.stringify({ raw_json }),
+    }),
+  structureCase: (payload: {
+    description: string;
+    decision?: string;
+    additional_context?: string;
+    answers?: Record<string, string>;
+  }) =>
+    apiFetch<CaseStructureResponse>("/api/cases/structure", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   updateCase: (caseId: string, payload: Partial<CaseCreateInput>) =>
     apiFetch<ChargeSheet>(`/api/cases/${encodeURIComponent(caseId)}`, {
       method: "PATCH",
@@ -124,4 +141,9 @@ export const api = {
     }),
   getSessionAudit: (sessionId: string) =>
     apiFetch<SessionAuditOut>(`/api/sessions/${encodeURIComponent(sessionId)}/audit`),
+  deleteSession: (sessionId: string) =>
+    apiFetch<{ message: string; session_id: string }>(
+      `/api/sessions/${encodeURIComponent(sessionId)}`,
+      { method: "DELETE" }
+    ),
 };

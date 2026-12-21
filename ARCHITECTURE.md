@@ -436,3 +436,11 @@ These are options, not course requirements. Confirm provider compatibility, CORS
 - Polling versus server-sent events for progress updates.
 - Retention policy for user-created cases and session outputs.
 - Exact evaluation hypothesis, run count, and numerical thresholds.
+
+
+## Update (feature/expt) — Case Structuring & Custom Advocates
+
+- Added nullable `custom_advocates` JSON column to `cases` via Alembic revision `c8d9e0f1a2b3`.
+- Added `backend/app/services/case_structuring.py` and authenticated endpoint `POST /api/cases/structure`.
+- `resolve_advocate_profile_set(record)` in `case_service.py` and `_load_role_maps(case_snapshot)` in `orchestrator.py` use `custom_advocates` when present, falling back to named JSON profile sets (`trb-js-001_advocates`, `generic_advocates`).
+- `DELETE /api/cases/{case_id}` allows owners to delete drafts/copies while protecting `PREPARED` base cases (`403`) and cases with existing sessions (`409`).

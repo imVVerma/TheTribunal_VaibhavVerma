@@ -233,6 +233,7 @@ class CaseCreateRequest(BaseModel):
     evidence_boundary: EvidenceBoundary
     deliberation_questions: list[DeliberationQuestion] = Field(..., min_length=1, max_length=20)
     source_references: list[str] = Field(default_factory=list, max_length=30)
+    custom_advocates: list[AdvocateProfile] | None = Field(default=None, min_length=4, max_length=4)
 
 
 class CaseUpdateRequest(BaseModel):
@@ -254,6 +255,7 @@ class CaseUpdateRequest(BaseModel):
     evidence_boundary: EvidenceBoundary | None = None
     deliberation_questions: list[DeliberationQuestion] | None = Field(default=None, min_length=1, max_length=20)
     source_references: list[str] | None = Field(default=None, max_length=30)
+    custom_advocates: list[AdvocateProfile] | None = Field(default=None, min_length=4, max_length=4)
 
 
 class CaseValidateRequest(BaseModel):
@@ -282,7 +284,65 @@ class CaseRecordOut(ChargeSheet):
     id: str
     owner_user_id: str | None = None
     source_case_id: str | None = None
+    custom_advocates: list[AdvocateProfile] | None = None
     is_confirmed: bool
     created_at: datetime | None = None
     updated_at: datetime | None = None
+
+
+class ClarifyingQuestion(BaseModel):
+    """Follow-up prompt surfaced by the preparatory Case Structuring Assistant."""
+
+    id: str
+    question: str
+    hint: str = ""
+    options: list[str] = Field(default_factory=list)
+
+
+class StructureStatus(str, Enum):
+    """Completeness outcome from a single Case Structuring call."""
+
+    READY = "READY"
+    NEEDS_MORE_INFORMATION = "NEEDS_MORE_INFORMATION"
+    INVALID_INPUT = "INVALID_INPUT"
+
+
+class CaseStructureRequest(BaseModel):
+    """One-call natural-language input sent to the Case Structuring Assistant."""
+
+    description: str = Field(..., min_length=1, max_length=6000)
+    decision: str = Field(default="", max_length=1000)
+    additional_context: str = Field(default="", max_length=3000)
+    answers: dict[str, str] = Field(default_factory=dict)
+
+
+class CaseStructureDraft(BaseModel):
+    """AI-assisted editable draft mapped directly to the canonical ChargeSheet shape."""
+
+    title: str
+    category: str
+    summary: str
+    decision_maker: str
+    central_question: str
+    charge_or_action: str
+    background: str
+    agreed_facts: list[FactItem]
+    disputed_claims: list[ClaimItem]
+    evidence_boundary: EvidenceBoundary
+    deliberation_questions: list[DeliberationQuestion]
+    source_references: list[str] = Field(default_factory=list)
+    advocates: list[AdvocateProfile] = Field(..., min_length=4, max_length=4)
+
+
+class CaseStructureResponse(BaseModel):
+    """Completeness assessment, optional questions, and draft returned from one call."""
+
+    status: StructureStatus = StructureStatus.READY
+    is_mock: bool = True
+    provider: str = "mock"
+    assistant_note: str
+    missing_reason: str = ""
+    clarifying_questions: list[ClarifyingQuestion] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    draft: CaseStructureDraft | None = None
 
