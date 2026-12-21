@@ -90,16 +90,29 @@ describe("The Tribunal UI", () => {
 
     render(<App />);
 
-    expect(screen.getByRole("heading", { name: "The Tribunal" })).toBeInTheDocument();
+    // Default view is the landing page with navbar auth buttons (no Account pill)
+    expect(screen.getByRole("button", { name: /The Tribunal/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Log in" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign up" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Account" })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /Test hard decisions in a courtroom/i })
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Explore Case Library/i }));
+
     expect(screen.getByRole("search", { name: "Filter cases" })).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByText("Showing 1 of 1 cases")).toBeInTheDocument();
     });
 
-    // Step 1: Library card shows "Open in workspace →" and hides full fact lists until opened
+    // Base case never offers a Delete button
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+
+    // Step 1: Library card shows "Open workspace →" and hides full fact lists until opened
     expect(screen.queryByRole("tab", { name: /Agreed Facts/i })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Open in workspace/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Open workspace/i }));
 
     // Step 2: Workspace shows Back button, pinned central question, tabbed sections, and mode selector
     expect(screen.getByRole("button", { name: /Back to Case Library/i })).toBeInTheDocument();
@@ -117,10 +130,11 @@ describe("The Tribunal UI", () => {
 
     // Returning to library restores cards
     fireEvent.click(screen.getByRole("button", { name: /Back to Case Library/i }));
-    expect(screen.getByRole("button", { name: /Open in workspace/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Open workspace/i })).toBeInTheDocument();
   });
 
-  it("opens pre-filled Case Builder in edit mode when Customize a copy is clicked", async () => {
+  it("opens pre-filled Case Builder in edit mode when Duplicate is clicked and supports deleting copies", async () => {
+    let currentCases: ChargeSheet[] = [SAMPLE_CASE, CUSTOM_COPY];
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.includes("/api/auth/me")) {
@@ -141,11 +155,19 @@ describe("The Tribunal UI", () => {
       if (url.includes("/api/sessions")) {
         return { ok: true, status: 200, json: async () => [] };
       }
+      if (url.includes(`/api/cases/${CUSTOM_COPY.case_id}`) && init?.method === "DELETE") {
+        currentCases = [SAMPLE_CASE];
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ message: "Deleted", case_id: CUSTOM_COPY.case_id }),
+        };
+      }
       if (url.includes("/api/cases/TRB-JS-001/duplicate") && init?.method === "POST") {
         return { ok: true, status: 201, json: async () => CUSTOM_COPY };
       }
       if (url.includes("/api/cases")) {
-        return { ok: true, status: 200, json: async () => [SAMPLE_CASE] };
+        return { ok: true, status: 200, json: async () => currentCases };
       }
       return { ok: false, status: 404, json: async () => ({}) };
     });
@@ -153,17 +175,29 @@ describe("The Tribunal UI", () => {
 
     render(<App />);
 
+    // Navigate from landing page to Cases
+    fireEvent.click(screen.getByRole("button", { name: "Cases" }));
+
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Customize a copy" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Customize a copy" }));
+    // Inline delete confirmation removes the copy while keeping the base case
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm delete" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Showing 1 of 1 cases")).toBeInTheDocument();
+    });
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+
+    // Duplicate opens Case Builder in edit mode
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: /Edit draft:/i })).toBeInTheDocument();
+      expect(screen.getByLabelText("Case title")).toHaveValue(CUSTOM_COPY.title);
     });
-
-    expect(screen.getByLabelText("Case title")).toHaveValue(CUSTOM_COPY.title);
     expect(screen.getByRole("button", { name: "Save changes & validate draft" })).toBeInTheDocument();
   });
 

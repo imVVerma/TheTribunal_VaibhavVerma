@@ -3,6 +3,7 @@ import { api, ApiError } from "./api/client";
 import { AuthPanel } from "./components/AuthPanel";
 import { CaseBuilderView } from "./components/CaseBuilderView";
 import { CaseLibraryView } from "./components/CaseLibraryView";
+import { LandingView } from "./components/LandingView";
 import { SessionDetailView } from "./components/SessionDetailView";
 import { SessionsListView } from "./components/SessionsListView";
 import type {
@@ -13,11 +14,13 @@ import type {
   UserPublic,
 } from "./types/tribunal";
 
-type NavView = "cases" | "create" | "sessions" | "account";
+type NavView = "home" | "cases" | "create" | "sessions" | "auth";
 
 export function App() {
-  const [view, setView] = useState<NavView>("cases");
+  const [view, setView] = useState<NavView>("home");
+  const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [user, setUser] = useState<UserPublic | null>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const [cases, setCases] = useState<ChargeSheet[]>([]);
   const [casesLoading, setCasesLoading] = useState(true);
@@ -91,72 +94,168 @@ export function App() {
     }
   }
 
-  return (
-    <div className="page-shell">
-      <header className="site-header">
-        <div>
-          <h1 className="site-title">The Tribunal</h1>
-          <p className="site-subtitle">
-            Structured multi-agent deliberation with separate judge rulings and final human judgment.
-          </p>
-        </div>
+  function openAuth(mode: "login" | "register") {
+    setAuthMode(mode);
+    setView("auth");
+  }
 
-        <nav aria-label="Primary navigation">
-          <ul className="nav-list">
-            <li>
-              <button
-                type="button"
-                className="nav-pill"
-                aria-current={view === "cases" ? "page" : undefined}
-                onClick={() => {
-                  setEditingCase(null);
-                  setView("cases");
-                }}
-              >
-                Cases
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                className="nav-pill"
-                aria-current={view === "create" ? "page" : undefined}
-                onClick={() => {
-                  setEditingCase(null);
-                  setView("create");
-                }}
-              >
-                Create a case
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                className="nav-pill"
-                aria-current={view === "sessions" ? "page" : undefined}
-                onClick={() => {
-                  setActiveSession(null);
-                  setView("sessions");
-                }}
-              >
-                My sessions
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                className="nav-pill"
-                aria-current={view === "account" ? "page" : undefined}
-                onClick={() => setView("account")}
-              >
-                {user ? `Account (${user.display_name})` : "Account"}
-              </button>
-            </li>
-          </ul>
-        </nav>
+  async function handleLogout() {
+    setLoggingOut(true);
+    try {
+      await api.logout();
+      setUser(null);
+      setSelectedCaseId(null);
+      setEditingCase(null);
+      setActiveSession(null);
+      await refreshCases();
+      setView("home");
+    } finally {
+      setLoggingOut(false);
+    }
+  }
+
+  const featuredCase = cases.find((c) => c.case_type === "PREPARED") ?? cases[0] ?? null;
+
+  return (
+    <div className="app-shell">
+      <header className="navbar">
+        <div className="navbar-inner">
+          <button
+            type="button"
+            className="brand-button"
+            onClick={() => {
+              setEditingCase(null);
+              setSelectedCaseId(null);
+              setView("home");
+            }}
+          >
+            <span className="brand-mark" aria-hidden="true">
+              T
+            </span>
+            <span className="brand-text">
+              <span className="brand-name">The Tribunal</span>
+              <span className="brand-tagline">Multi-agent deliberation</span>
+            </span>
+          </button>
+
+          <nav aria-label="Primary navigation" className="nav-center">
+            <ul className="nav-links">
+              <li>
+                <button
+                  type="button"
+                  className="nav-link"
+                  aria-current={view === "home" ? "page" : undefined}
+                  onClick={() => {
+                    setEditingCase(null);
+                    setView("home");
+                  }}
+                >
+                  Overview
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  className="nav-link"
+                  aria-current={view === "cases" ? "page" : undefined}
+                  onClick={() => {
+                    setEditingCase(null);
+                    setView("cases");
+                  }}
+                >
+                  Cases
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  className="nav-link"
+                  aria-current={view === "create" ? "page" : undefined}
+                  onClick={() => {
+                    setEditingCase(null);
+                    setView("create");
+                  }}
+                >
+                  Create case
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  className="nav-link"
+                  aria-current={view === "sessions" ? "page" : undefined}
+                  onClick={() => {
+                    setActiveSession(null);
+                    setView("sessions");
+                  }}
+                >
+                  Sessions
+                </button>
+              </li>
+            </ul>
+          </nav>
+
+          <div className="nav-auth">
+            {user ? (
+              <>
+                <span className="user-chip" title={user.email}>
+                  <span className="user-avatar" aria-hidden="true">
+                    {user.display_name.slice(0, 1).toUpperCase()}
+                  </span>
+                  <span className="user-name">{user.display_name}</span>
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => void handleLogout()}
+                  disabled={loggingOut}
+                >
+                  {loggingOut ? "Logging out..." : "Log out"}
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => openAuth("login")}
+                >
+                  Log in
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => openAuth("register")}
+                >
+                  Sign up
+                </button>
+              </>
+            )}
+          </div>
+        </div>
       </header>
 
-      <main>
+      <main className="page-container">
+        {view === "home" && (
+          <LandingView
+            featuredCase={featuredCase}
+            isAuthenticated={Boolean(user)}
+            onExploreCases={() => {
+              setSelectedCaseId(null);
+              setView("cases");
+            }}
+            onOpenFeaturedCase={(caseId) => {
+              setSelectedCaseId(caseId);
+              setView("cases");
+            }}
+            onCreateCase={() => {
+              setEditingCase(null);
+              setView("create");
+            }}
+            onOpenAuth={openAuth}
+          />
+        )}
+
         {view === "cases" && (
           <CaseLibraryView
             cases={cases}
@@ -171,7 +270,7 @@ export function App() {
               setView("create");
             }}
             onCasesChanged={refreshCases}
-            onRequireAuth={() => setView("account")}
+            onRequireAuth={() => openAuth("login")}
             onSessionStarted={(session) => {
               setActiveSession(session);
               setView("sessions");
@@ -192,7 +291,7 @@ export function App() {
               }
               setView("cases");
             }}
-            onRequireAuth={() => setView("account")}
+            onRequireAuth={() => openAuth("login")}
             onCaseSavedAndConfirmed={async (saved) => {
               await refreshCases();
               setEditingCase(null);
@@ -218,23 +317,37 @@ export function App() {
               sessions={sessions}
               loading={sessionsLoading}
               error={sessionsError}
-              onRequireAuth={() => setView("account")}
+              onRequireAuth={() => openAuth("login")}
               onSelectSession={(id) => void handleSelectSession(id)}
             />
           ))}
 
-        {view === "account" && (
-          <AuthPanel
-            user={user}
-            onAuthChange={(nextUser) => {
-              setUser(nextUser);
-              if (nextUser) {
-                setView("cases");
-              }
-            }}
-          />
+        {view === "auth" && (
+          <div className="auth-page-wrap">
+            <AuthPanel
+              user={user}
+              initialMode={authMode}
+              onAuthChange={(nextUser) => {
+                setUser(nextUser);
+                if (nextUser) {
+                  setView("cases");
+                }
+              }}
+            />
+          </div>
         )}
       </main>
+
+      <footer className="site-footer">
+        <div className="footer-inner">
+          <span className="small muted">
+            The Tribunal — Four isolated advocates, three independent judges, one human verdict.
+          </span>
+          <span className="small muted">
+            No combined AI verdicts · Explicit failure states · Full audit trail
+          </span>
+        </div>
+      </footer>
     </div>
   );
 }

@@ -198,3 +198,35 @@ def test_duplicate_prepared_case_preserves_original_and_enforces_ownership(
     assert anon_list.status_code == 200
     assert [c["case_id"] for c in anon_list.json()] == ["TRB-JS-001"]
     assert anon.get(f"/api/cases/{copy_code}").status_code == 401
+
+
+def test_delete_case_protects_base_and_enforces_ownership(db_session: Session) -> None:
+    owner_client = TestClient(app)
+    other_client = TestClient(app)
+
+    _register_user(owner_client, "del-owner@example.com", "Owner")
+    _register_user(other_client, "del-other@example.com", "Other")
+
+    # Base prepared case can never be deleted
+    assert owner_client.delete("/api/cases/TRB-JS-001").status_code == 403
+
+    # Duplicate creates a deletable copy
+    dup = owner_client.post("/api/cases/TRB-JS-001/duplicate")
+    assert dup.status_code == 201
+    copy_code = dup.json()["case_id"]
+
+    # Another user cannot delete it
+    assert other_client.delete(f"/api/cases/{copy_code}").status_code == 403
+
+    # Unauthenticated visitor cannot delete it
+    anon = TestClient(app)
+    assert anon.delete(f"/api/cases/{copy_code}").status_code == 401
+
+    # Owner deletes the copy successfully
+    deleted = owner_client.delete(f"/api/cases/{copy_code}")
+    assert deleted.status_code == 200
+    assert deleted.json()["case_id"] == copy_code
+    assert owner_client.get(f"/api/cases/{copy_code}").status_code == 404
+
+    # Base case remains intact
+    assert owner_client.get("/api/cases/TRB-JS-001").status_code == 200

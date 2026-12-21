@@ -67,6 +67,7 @@ export function CaseLibraryView({
   const [validationReport, setValidationReport] = useState<CaseValidationReport | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const selectedCase = selectedCaseId
     ? cases.find((c) => c.case_id === selectedCaseId) ?? null
@@ -134,6 +135,28 @@ export function CaseLibraryView({
       onEditCase(copy);
     } catch (err) {
       setActionError(err instanceof ApiError ? err.message : "Failed to duplicate case.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDeleteCase(caseId: string) {
+    if (!user) {
+      onRequireAuth();
+      return;
+    }
+    setBusy(true);
+    setActionError(null);
+    try {
+      await api.deleteCase(caseId);
+      setConfirmDeleteId(null);
+      if (selectedCaseId === caseId) {
+        onSelectCaseId(null);
+      }
+      await onCasesChanged();
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : "Failed to delete case.");
+      setConfirmDeleteId(null);
     } finally {
       setBusy(false);
     }
@@ -262,51 +285,90 @@ export function CaseLibraryView({
         )}
 
         <div className="grid-cards">
-          {filteredCases.map((item) => (
-            <article key={item.case_id} className="case-summary-card">
-              <div className="badge-row">
-                <span className="badge">{item.case_id}</span>
-                <span className="badge">{item.case_type}</span>
-                {item.is_confirmed === false && (
-                  <span className="badge badge-warn">Draft / Unconfirmed</span>
-                )}
-              </div>
-              <h3>{item.title}</h3>
-              <p className="case-question">{item.central_question}</p>
-              <p className="muted">{item.summary}</p>
-              <p className="small">
-                <strong>Evidence boundary:</strong>{" "}
-                {item.evidence_boundary.allowed_sources.join(", ")}
-              </p>
-              <div className="btn-row card-actions">
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => onSelectCaseId(item.case_id)}
-                >
-                  Open in workspace →
-                </button>
-                {item.case_type !== "PREPARED" ? (
+          {filteredCases.map((item) => {
+            const isBase = item.case_type === "PREPARED";
+            const isConfirmingDelete = confirmDeleteId === item.case_id;
+            return (
+              <article
+                key={item.case_id}
+                className={`case-summary-card ${isBase ? "is-base-case" : ""}`}
+              >
+                <div className="badge-row">
+                  <span className="badge">{item.case_id}</span>
+                  <span className={`badge ${isBase ? "badge-base" : ""}`}>
+                    {isBase ? "Base case" : item.case_type === "CUSTOMIZED_COPY" ? "Custom copy" : "Custom case"}
+                  </span>
+                  {item.is_confirmed === false ? (
+                    <span className="badge badge-warn">Draft</span>
+                  ) : !isBase ? (
+                    <span className="badge badge-ok">Ready</span>
+                  ) : null}
+                </div>
+                <h3>{item.title}</h3>
+                <p className="case-question">{item.central_question}</p>
+                <p className="muted small case-summary-text">{item.summary}</p>
+                <div className="btn-row card-actions">
                   <button
                     type="button"
-                    className="btn btn-secondary"
-                    onClick={() => onEditCase(item)}
+                    className="btn btn-primary btn-sm"
+                    onClick={() => onSelectCaseId(item.case_id)}
                   >
-                    Edit draft
+                    Open workspace →
                   </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    disabled={busy}
-                    onClick={() => void handleDuplicateAndEdit(item.case_id)}
-                  >
-                    Customize a copy
-                  </button>
-                )}
-              </div>
-            </article>
-          ))}
+                  {isBase ? (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={busy}
+                      onClick={() => void handleDuplicateAndEdit(item.case_id)}
+                    >
+                      Duplicate
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        disabled={busy}
+                        onClick={() => onEditCase(item)}
+                      >
+                        Edit
+                      </button>
+                      {isConfirmingDelete ? (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-sm"
+                            disabled={busy}
+                            onClick={() => void handleDeleteCase(item.case_id)}
+                          >
+                            Confirm delete
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            disabled={busy}
+                            onClick={() => setConfirmDeleteId(null)}
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-danger-outline btn-sm"
+                          disabled={busy}
+                          onClick={() => setConfirmDeleteId(item.case_id)}
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              </article>
+            );
+          })}
         </div>
       </section>
     );
@@ -366,6 +428,36 @@ export function CaseLibraryView({
               Validate &amp; confirm draft
             </button>
           )}
+          {selectedCase.case_type !== "PREPARED" &&
+            (confirmDeleteId === selectedCase.case_id ? (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  disabled={busy}
+                  onClick={() => void handleDeleteCase(selectedCase.case_id)}
+                >
+                  Confirm delete
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  disabled={busy}
+                  onClick={() => setConfirmDeleteId(null)}
+                >
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-danger-outline"
+                disabled={busy}
+                onClick={() => setConfirmDeleteId(selectedCase.case_id)}
+              >
+                Delete copy
+              </button>
+            ))}
         </div>
       </div>
 
