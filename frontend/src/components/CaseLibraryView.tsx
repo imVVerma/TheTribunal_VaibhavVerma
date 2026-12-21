@@ -308,60 +308,62 @@ export function CaseLibraryView({
                 <p className="case-question">{item.central_question}</p>
                 <p className="muted small case-summary-text">{item.summary}</p>
                 <div className="btn-row card-actions">
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={() => onSelectCaseId(item.case_id)}
-                  >
-                    Open workspace →
-                  </button>
-                  {isBase ? (
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      disabled={busy}
-                      onClick={() => void handleDuplicateAndEdit(item.case_id)}
-                    >
-                      Duplicate
-                    </button>
-                  ) : (
+                  {isConfirmingDelete ? (
                     <>
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-sm"
+                        disabled={busy}
+                        onClick={() => void handleDeleteCase(item.case_id)}
+                      >
+                        Confirm delete
+                      </button>
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
                         disabled={busy}
-                        onClick={() => onEditCase(item)}
+                        onClick={() => setConfirmDeleteId(null)}
                       >
-                        Edit
+                        Cancel
                       </button>
-                      {isConfirmingDelete ? (
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => onSelectCaseId(item.case_id)}
+                      >
+                        Open workspace →
+                      </button>
+                      {isBase ? (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          disabled={busy}
+                          onClick={() => void handleDuplicateAndEdit(item.case_id)}
+                        >
+                          Duplicate
+                        </button>
+                      ) : (
                         <>
                           <button
                             type="button"
-                            className="btn btn-danger btn-sm"
+                            className="btn btn-secondary btn-sm"
                             disabled={busy}
-                            onClick={() => void handleDeleteCase(item.case_id)}
+                            onClick={() => onEditCase(item)}
                           >
-                            Confirm delete
+                            Edit
                           </button>
                           <button
                             type="button"
-                            className="btn btn-ghost btn-sm"
+                            className="btn btn-danger-outline btn-sm"
                             disabled={busy}
-                            onClick={() => setConfirmDeleteId(null)}
+                            onClick={() => setConfirmDeleteId(item.case_id)}
                           >
-                            Cancel
+                            Delete
                           </button>
                         </>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn btn-danger-outline btn-sm"
-                          disabled={busy}
-                          onClick={() => setConfirmDeleteId(item.case_id)}
-                        >
-                          Delete
-                        </button>
                       )}
                     </>
                   )}
@@ -374,90 +376,44 @@ export function CaseLibraryView({
     );
   }
 
-  // Step 2: Focused Single-Case Workspace with Tabbed Charge Sheet
+  // Step 2: Focused Single-Case Workspace (2-column: Charge Sheet left, Launch Panel right)
+  const isBaseCase = selectedCase.case_type === "PREPARED";
+  const advocateKeys = ROLE_KEYS_ORDERED.filter((k) => k.startsWith("advocate_"));
+  const judgeKeys = ROLE_KEYS_ORDERED.filter((k) => k.startsWith("judge_"));
+
   return (
-    <section className="card stack" aria-labelledby="charge-sheet-heading">
-      <div className="row-between">
-        <div>
+    <div className="workspace-shell">
+      <div className="workspace-topbar">
+        <nav aria-label="Breadcrumb" className="breadcrumb">
           <button
             type="button"
-            className="btn-link"
+            className="breadcrumb-link"
             onClick={() => onSelectCaseId(null)}
           >
-            ← Back to Case Library
+            Cases
           </button>
-          <div className="badge-row">
-            <span className="badge">
-              {selectedCase.case_id} · v{selectedCase.version}
-            </span>
-            <span className="badge">{selectedCase.case_type}</span>
-            <span className="badge">{selectedCase.category}</span>
-            {selectedCase.is_confirmed === false && (
-              <span className="badge badge-warn">Draft / Unconfirmed</span>
-            )}
-          </div>
-          <h2 id="charge-sheet-heading">{selectedCase.title}</h2>
-        </div>
+          <span className="breadcrumb-sep" aria-hidden="true">
+            /
+          </span>
+          <span className="breadcrumb-current">{selectedCase.title}</span>
+        </nav>
 
-        <div className="btn-row">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => void handleDuplicateAndEdit(selectedCase.case_id)}
-            disabled={busy}
-          >
-            Customize a copy
-          </button>
-          {selectedCase.case_type !== "PREPARED" && (
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => onEditCase(selectedCase)}
-              disabled={busy}
-            >
-              Edit draft
-            </button>
-          )}
-          {selectedCase.case_type !== "PREPARED" && !selectedCase.is_confirmed && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={handleValidateAndConfirmCase}
-              disabled={busy}
-            >
-              Validate &amp; confirm draft
-            </button>
-          )}
-          {selectedCase.case_type !== "PREPARED" &&
-            (confirmDeleteId === selectedCase.case_id ? (
-              <>
-                <button
-                  type="button"
-                  className="btn btn-danger"
-                  disabled={busy}
-                  onClick={() => void handleDeleteCase(selectedCase.case_id)}
-                >
-                  Confirm delete
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  disabled={busy}
-                  onClick={() => setConfirmDeleteId(null)}
-                >
-                  Cancel
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-danger-outline"
-                disabled={busy}
-                onClick={() => setConfirmDeleteId(selectedCase.case_id)}
-              >
-                Delete copy
-              </button>
-            ))}
+        <div className="workspace-header-row">
+          <div>
+            <div className="workspace-title-line">
+              <h2 id="charge-sheet-heading">{selectedCase.title}</h2>
+              {isBaseCase ? (
+                <span className="badge badge-base">Base case</span>
+              ) : selectedCase.is_confirmed === false ? (
+                <span className="badge badge-warn">Draft</span>
+              ) : (
+                <span className="badge badge-ok">Ready</span>
+              )}
+            </div>
+            <p className="workspace-meta">
+              {selectedCase.case_id} · v{selectedCase.version} · {selectedCase.category}
+            </p>
+          </div>
         </div>
       </div>
 
@@ -489,283 +445,323 @@ export function CaseLibraryView({
         </div>
       )}
 
-      {/* Pinned Central Question */}
-      <div className="central-question-callout">
-        <span className="small muted">CENTRAL QUESTION</span>
-        <p className="case-question">{selectedCase.central_question}</p>
-      </div>
-
-      {/* Tabbed Charge-Sheet Sections */}
-      <div className="stack">
-        <div className="tab-row" role="tablist" aria-label="Charge sheet sections">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "overview"}
-            className={`btn btn-tab ${activeTab === "overview" ? "is-active" : ""}`}
-            onClick={() => setActiveTab("overview")}
-          >
-            Overview
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "facts"}
-            className={`btn btn-tab ${activeTab === "facts" ? "is-active" : ""}`}
-            onClick={() => setActiveTab("facts")}
-          >
-            Agreed Facts ({selectedCase.agreed_facts.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "claims"}
-            className={`btn btn-tab ${activeTab === "claims" ? "is-active" : ""}`}
-            onClick={() => setActiveTab("claims")}
-          >
-            Disputed Claims ({selectedCase.disputed_claims.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "boundary"}
-            className={`btn btn-tab ${activeTab === "boundary" ? "is-active" : ""}`}
-            onClick={() => setActiveTab("boundary")}
-          >
-            Evidence &amp; Questions ({selectedCase.deliberation_questions.length})
-          </button>
-        </div>
-
-        <div className="subpanel" role="tabpanel">
-          {activeTab === "overview" && (
-            <div className="stack-sm">
-              <p>
-                <strong>Decision-maker:</strong> {selectedCase.decision_maker}
-              </p>
-              <p>
-                <strong>Charge / action under review:</strong> {selectedCase.charge_or_action}
-              </p>
-              <p>
-                <strong>Background:</strong> {selectedCase.background}
-              </p>
-              <p className="small muted">
-                <strong>Source:</strong> {selectedCase.source}
-              </p>
-            </div>
-          )}
-
-          {activeTab === "facts" && (
-            <div className="subpanel-facts-inner">
-              <h3>Agreed facts (established for this case)</h3>
-              <ul className="plain-list">
-                {selectedCase.agreed_facts.map((fact) => (
-                  <li key={fact.id}>{fact.text}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {activeTab === "claims" && (
-            <div className="subpanel-claims-inner">
-              <h3>Disputed claims (open to challenge)</h3>
-              {selectedCase.disputed_claims.length === 0 ? (
-                <p className="muted">No disputed claims recorded.</p>
-              ) : (
-                <ul className="plain-list">
-                  {selectedCase.disputed_claims.map((claim) => (
-                    <li key={claim.id}>
-                      <strong>{claim.topic}:</strong> {claim.text}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-
-          {activeTab === "boundary" && (
-            <div className="stack">
-              <div>
-                <h3>Allowed evidence sources</h3>
-                <ul className="plain-list">
-                  {selectedCase.evidence_boundary.allowed_sources.map((src) => (
-                    <li key={src}>{src}</li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <h3>Explicitly excluded</h3>
-                <ul className="plain-list">
-                  {selectedCase.evidence_boundary.exclusions.map((exc) => (
-                    <li key={exc}>{exc}</li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <h3>Deliberation questions</h3>
-                <ul className="plain-list">
-                  {selectedCase.deliberation_questions.map((q) => (
-                    <li key={q.topic}>
-                      <strong>{q.topic}:</strong> {q.question}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="notice" role="note">
-        Structural validation does not independently verify the truth of user-submitted facts.
-        The Tribunal reasons strictly from the submitted case framing above.
-      </div>
-
-      <label className="checkbox-row">
-        <input
-          type="checkbox"
-          checked={chargeConfirmed}
-          onChange={(e) => setChargeConfirmed(e.target.checked)}
-        />
-        <span>I have reviewed the charge sheet, fact categories, and evidence boundary.</span>
-      </label>
-
-      <hr className="divider" />
-
-      <section aria-labelledby="mode-heading" className="stack">
-        <h3 id="mode-heading">Courtroom mode &amp; seven-role assignment</h3>
-        <p className="muted">
-          Both modes run the exact same charge sheet, role profiles, and validation rules. Neither mode is presented as automatically more accurate or neutral.
-        </p>
-
-        <div className="charge-grid">
-          <label
-            className={`mode-card ${mode === "SINGLE_MODEL_COURTROOM" ? "is-selected" : ""}`}
-          >
-            <input
-              type="radio"
-              name="courtroom-mode"
-              value="SINGLE_MODEL_COURTROOM"
-              checked={mode === "SINGLE_MODEL_COURTROOM"}
-              onChange={() => setMode("SINGLE_MODEL_COURTROOM")}
-            />
-            <div>
-              <strong>Single-Model Courtroom</strong>
-              <p className="small muted">
-                One model identity runs seven separate role-specific calls (four advocates and three independent judges).
-              </p>
-            </div>
-          </label>
-
-          <label
-            className={`mode-card ${mode === "MULTI_MODEL_ROOM" ? "is-selected" : ""} ${
-              multiRoomBlocked ? "is-disabled" : ""
-            }`}
-          >
-            <input
-              type="radio"
-              name="courtroom-mode"
-              value="MULTI_MODEL_ROOM"
-              checked={mode === "MULTI_MODEL_ROOM"}
-              disabled={multiRoomBlocked}
-              onChange={() => setMode("MULTI_MODEL_ROOM")}
-            />
-            <div>
-              <strong>Multi-Model Room</strong>
-              <p className="small muted">
-                Seven distinct model identities—one assigned per role. Models may come from fewer than seven providers.
-              </p>
-              {multiRoomBlocked && (
-                <p className="small error-text">{catalogue?.multi_model_room_reason}</p>
-              )}
-            </div>
-          </label>
-        </div>
-
-        {mode === "SINGLE_MODEL_COURTROOM" ? (
-          <div className="field">
-            <label htmlFor="single-model-select">Selected model for all 7 separate role calls</label>
-            <select
-              id="single-model-select"
-              value={singleModelId}
-              onChange={(e) => setSingleModelId(e.target.value)}
-            >
-              {availableModels.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.display_name} ({m.id})
-                </option>
-              ))}
-            </select>
+      <div className="workspace-grid">
+        {/* Left: Charge Sheet Reader */}
+        <section className="card workspace-card stack" aria-labelledby="charge-sheet-heading">
+          <div className="central-question-callout">
+            <span className="section-kicker">Central Question</span>
+            <p className="case-question">{selectedCase.central_question}</p>
           </div>
-        ) : (
-          <div className="stack">
-            <div className="assignments-grid">
-              {ROLE_KEYS_ORDERED.map((roleKey) => {
-                const adv = advocates?.advocates.find((a) => a.role_key === roleKey);
-                const jdg = judges?.judges.find((j) => j.role_key === roleKey);
-                const label = adv
-                  ? `${adv.display_name} (${adv.side})`
-                  : jdg
-                    ? jdg.display_name
-                    : ROLE_LABELS[roleKey];
-                return (
-                  <div key={roleKey} className="field">
-                    <label htmlFor={`model-${roleKey}`}>{label}</label>
-                    <select
-                      id={`model-${roleKey}`}
-                      value={multiAssignments[roleKey] ?? ""}
-                      onChange={(e) =>
-                        setMultiAssignments((prev) => ({
-                          ...prev,
-                          [roleKey]: e.target.value,
-                        }))
-                      }
-                    >
-                      {availableModels.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.display_name} ({m.id})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                );
-              })}
-            </div>
-            {multiHasDuplicates && (
-              <div className="alert alert-error" role="alert">
-                Multi-Model Room requires seven distinct model identities. Assign a unique model to every role.
+
+          <div className="tab-row" role="tablist" aria-label="Charge sheet sections">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "overview"}
+              className={`btn btn-tab ${activeTab === "overview" ? "is-active" : ""}`}
+              onClick={() => setActiveTab("overview")}
+            >
+              Overview
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "facts"}
+              className={`btn btn-tab ${activeTab === "facts" ? "is-active" : ""}`}
+              onClick={() => setActiveTab("facts")}
+            >
+              Agreed Facts ({selectedCase.agreed_facts.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "claims"}
+              className={`btn btn-tab ${activeTab === "claims" ? "is-active" : ""}`}
+              onClick={() => setActiveTab("claims")}
+            >
+              Disputed Claims ({selectedCase.disputed_claims.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "boundary"}
+              className={`btn btn-tab ${activeTab === "boundary" ? "is-active" : ""}`}
+              onClick={() => setActiveTab("boundary")}
+            >
+              Evidence &amp; Questions ({selectedCase.deliberation_questions.length})
+            </button>
+          </div>
+
+          <div className="subpanel" role="tabpanel">
+            {activeTab === "overview" && (
+              <div className="stack-sm">
+                <p>
+                  <strong>Decision-maker:</strong> {selectedCase.decision_maker}
+                </p>
+                <p>
+                  <strong>Charge / action under review:</strong> {selectedCase.charge_or_action}
+                </p>
+                <p>
+                  <strong>Background:</strong> {selectedCase.background}
+                </p>
+                <p className="small muted">
+                  <strong>Source:</strong> {selectedCase.source}
+                </p>
+              </div>
+            )}
+
+            {activeTab === "facts" && (
+              <div className="subpanel-facts-inner">
+                <h3>Agreed facts (established for this case)</h3>
+                <ul className="plain-list">
+                  {selectedCase.agreed_facts.map((fact) => (
+                    <li key={fact.id}>{fact.text}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {activeTab === "claims" && (
+              <div className="subpanel-claims-inner">
+                <h3>Disputed claims (open to challenge)</h3>
+                {selectedCase.disputed_claims.length === 0 ? (
+                  <p className="muted">No disputed claims recorded.</p>
+                ) : (
+                  <ul className="plain-list">
+                    {selectedCase.disputed_claims.map((claim) => (
+                      <li key={claim.id}>
+                        <strong>{claim.topic}:</strong> {claim.text}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+
+            {activeTab === "boundary" && (
+              <div className="stack">
+                <div>
+                  <h3>Allowed evidence sources</h3>
+                  <ul className="plain-list">
+                    {selectedCase.evidence_boundary.allowed_sources.map((src) => (
+                      <li key={src}>{src}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div>
+                  <h3>Explicitly excluded</h3>
+                  <ul className="plain-list">
+                    {selectedCase.evidence_boundary.exclusions.map((exc) => (
+                      <li key={exc}>{exc}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div>
+                  <h3>Deliberation questions</h3>
+                  <ul className="plain-list">
+                    {selectedCase.deliberation_questions.map((q) => (
+                      <li key={q.topic}>
+                        <strong>{q.topic}:</strong> {q.question}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
             )}
           </div>
-        )}
+        </section>
 
-        {actionError && (
-          <div className="alert alert-error" role="alert">
-            {actionError}
+        {/* Right: Sticky Launch Panel */}
+        <aside className="card launch-panel stack" aria-labelledby="mode-heading">
+          <div>
+            <span className="section-kicker">Courtroom</span>
+            <h3 id="mode-heading">Run deliberation</h3>
           </div>
-        )}
 
-        <div className="btn-row">
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={
-              busy ||
-              !chargeConfirmed ||
-              selectedCase.is_confirmed === false ||
-              (mode === "MULTI_MODEL_ROOM" && (multiRoomBlocked || multiHasDuplicates))
-            }
-            onClick={handleStartSession}
-          >
-            {busy
-              ? "Running Tribunal deliberation..."
-              : !user
-                ? "Sign in to start Tribunal"
-                : selectedCase.is_confirmed === false
-                  ? "Validate & confirm draft first"
-                  : "Start Tribunal deliberation"}
-          </button>
-        </div>
-      </section>
-    </section>
+          <div className="mode-stack">
+            <label
+              className={`mode-card compact ${mode === "SINGLE_MODEL_COURTROOM" ? "is-selected" : ""}`}
+            >
+              <input
+                type="radio"
+                name="courtroom-mode"
+                value="SINGLE_MODEL_COURTROOM"
+                checked={mode === "SINGLE_MODEL_COURTROOM"}
+                onChange={() => setMode("SINGLE_MODEL_COURTROOM")}
+              />
+              <div>
+                <strong>Single-Model Courtroom</strong>
+                <p className="small muted">One model runs 7 separate role calls.</p>
+              </div>
+            </label>
+
+            <label
+              className={`mode-card compact ${mode === "MULTI_MODEL_ROOM" ? "is-selected" : ""} ${
+                multiRoomBlocked ? "is-disabled" : ""
+              }`}
+            >
+              <input
+                type="radio"
+                name="courtroom-mode"
+                value="MULTI_MODEL_ROOM"
+                checked={mode === "MULTI_MODEL_ROOM"}
+                disabled={multiRoomBlocked}
+                onChange={() => setMode("MULTI_MODEL_ROOM")}
+              />
+              <div className="mode-card-body">
+                <div className="mode-card-title-row">
+                  <strong>Multi-Model Room</strong>
+                  {multiRoomBlocked && <span className="badge">Needs 7 models</span>}
+                </div>
+                <p className="small muted">7 distinct models—one per role.</p>
+              </div>
+            </label>
+          </div>
+
+          {mode === "SINGLE_MODEL_COURTROOM" ? (
+            <div className="field">
+              <label htmlFor="single-model-select">Model</label>
+              <select
+                id="single-model-select"
+                value={singleModelId}
+                onChange={(e) => setSingleModelId(e.target.value)}
+              >
+                {availableModels.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.display_name} ({m.id})
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <div className="stack">
+              <div className="role-group">
+                <span className="role-group-label">Advocates (4)</span>
+                {advocateKeys.map((roleKey) => {
+                  const adv = advocates?.advocates.find((a) => a.role_key === roleKey);
+                  const label = adv ? `${adv.display_name} (${adv.side})` : ROLE_LABELS[roleKey];
+                  return (
+                    <div key={roleKey} className="field">
+                      <label htmlFor={`model-${roleKey}`} className="small">
+                        {label}
+                      </label>
+                      <select
+                        id={`model-${roleKey}`}
+                        value={multiAssignments[roleKey] ?? ""}
+                        onChange={(e) =>
+                          setMultiAssignments((prev) => ({
+                            ...prev,
+                            [roleKey]: e.target.value,
+                          }))
+                        }
+                      >
+                        {availableModels.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.display_name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="role-group">
+                <span className="role-group-label">Judges (3)</span>
+                {judgeKeys.map((roleKey) => {
+                  const jdg = judges?.judges.find((j) => j.role_key === roleKey);
+                  const label = jdg ? jdg.display_name : ROLE_LABELS[roleKey];
+                  return (
+                    <div key={roleKey} className="field">
+                      <label htmlFor={`model-${roleKey}`} className="small">
+                        {label}
+                      </label>
+                      <select
+                        id={`model-${roleKey}`}
+                        value={multiAssignments[roleKey] ?? ""}
+                        onChange={(e) =>
+                          setMultiAssignments((prev) => ({
+                            ...prev,
+                            [roleKey]: e.target.value,
+                          }))
+                        }
+                      >
+                        {availableModels.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.display_name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {multiHasDuplicates && (
+                <div className="alert alert-error small" role="alert">
+                  Assign a unique model to each of the 7 roles.
+                </div>
+              )}
+            </div>
+          )}
+
+          {actionError && (
+            <div className="alert alert-error small" role="alert">
+              {actionError}
+            </div>
+          )}
+
+          <div className="launch-footer">
+            <p className="launch-note">
+              The Tribunal reasons strictly from the submitted charge sheet—validation checks
+              structure, not factual truth.
+            </p>
+
+            <label className="checkbox-row launch-checkbox">
+              <input
+                type="checkbox"
+                checked={chargeConfirmed}
+                onChange={(e) => setChargeConfirmed(e.target.checked)}
+              />
+              <span>I have reviewed the charge sheet and evidence boundary.</span>
+            </label>
+
+            {!isBaseCase && selectedCase.is_confirmed === false ? (
+              <button
+                type="button"
+                className="btn btn-primary btn-block"
+                onClick={handleValidateAndConfirmCase}
+                disabled={busy}
+              >
+                {busy ? "Validating..." : "Validate & confirm draft"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-primary btn-block"
+                disabled={
+                  busy ||
+                  !chargeConfirmed ||
+                  (mode === "MULTI_MODEL_ROOM" && (multiRoomBlocked || multiHasDuplicates))
+                }
+                onClick={handleStartSession}
+              >
+                {busy
+                  ? "Running deliberation..."
+                  : !user
+                    ? "Sign in to start"
+                    : "Start Tribunal →"}
+              </button>
+            )}
+
+            {selectedCase.is_confirmed === false ? (
+              <p className="launch-hint">Confirm this draft passes structural checks to run.</p>
+            ) : !chargeConfirmed ? (
+              <p className="launch-hint">Confirm you&apos;ve reviewed the charge sheet to start.</p>
+            ) : null}
+          </div>
+        </aside>
+      </div>
+    </div>
   );
 }

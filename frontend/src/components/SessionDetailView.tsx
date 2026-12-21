@@ -32,6 +32,29 @@ const STATUS_ICON: Record<RoleRunStatus, string> = {
   INVALID_OUTPUT: "!",
 };
 
+function formatModeLabel(mode: string): string {
+  return mode === "MULTI_MODEL_ROOM" ? "Multi-Model Room" : "Single-Model Courtroom";
+}
+
+function formatSessionStatus(status: string): string {
+  switch (status) {
+    case "COMPLETED":
+      return "Completed";
+    case "PARTIAL":
+      return "Partial";
+    case "BLOCKED_ADVOCATES":
+      return "Blocked";
+    case "FAILED":
+      return "Failed";
+    case "RUNNING_ADVOCATES":
+      return "Running advocates";
+    case "RUNNING_JUDGES":
+      return "Running judges";
+    default:
+      return status;
+  }
+}
+
 function isAdvocateOutput(output: AgentRunOut["output"]): output is AdvocateOutputData {
   return Boolean(output && "closing" in output);
 }
@@ -45,7 +68,8 @@ export function SessionDetailView({
   onSessionUpdated,
   onBackToSessions,
 }: SessionDetailViewProps) {
-  const [tab, setTab] = useState<"deliberation" | "audit">("deliberation");
+  const [tab, setTab] = useState<"rulings" | "advocates" | "audit">("rulings");
+  const [expandedAdvocates, setExpandedAdvocates] = useState<Record<string, boolean>>({});
   const [audit, setAudit] = useState<SessionAuditOut | null>(null);
   const [auditError, setAuditError] = useState<string | null>(null);
 
@@ -78,21 +102,23 @@ export function SessionDetailView({
 
   const advocates = session.agent_runs.filter((r) => r.role_type === "ADVOCATE");
   const judges = session.agent_runs.filter((r) => r.role_type === "JUDGE");
-  const advocatesPassed = advocates.length === 4 && advocates.every((a) => a.status === "COMPLETED");
+  const advocatesCompleted = advocates.filter((a) => a.status === "COMPLETED").length;
+  const judgesCompleted = judges.filter((j) => j.status === "COMPLETED").length;
+  const advocatesPassed = advocates.length === 4 && advocatesCompleted === 4;
   const judgesSettled =
     session.status === "COMPLETED" ||
     session.status === "PARTIAL" ||
     session.status === "FAILED";
 
-  const stageItems = [
-    { label: "1. Charge sheet confirmed", done: true },
-    { label: "2. Advocates executed", done: advocates.some((a) => a.latest_attempt_number > 0) },
-    { label: "3. Advocate barrier passed", done: advocatesPassed },
-    { label: "4. Judges executed", done: judges.some((j) => j.latest_attempt_number > 0) },
-    { label: "5. Judge validation", done: session.status === "COMPLETED" },
-    { label: "6. Results ready", done: session.status === "COMPLETED" || session.status === "PARTIAL" },
-    { label: "7. User judgment", done: Boolean(session.human_judgment) },
-  ];
+  const summaryLine = [
+    `${advocatesCompleted}/4 advocates validated`,
+    `${judgesCompleted}/3 independent rulings ready`,
+    session.human_judgment ? `Your judgment: ${session.human_judgment.verdict}` : "Judgment pending",
+  ].join(" · ");
+
+  function toggleAdvocate(roleKey: string) {
+    setExpandedAdvocates((prev) => ({ ...prev, [roleKey]: !prev[roleKey] }));
+  }
 
   async function handleRetry(roleKey: string) {
     setBusyRole(roleKey);
@@ -118,7 +144,7 @@ export function SessionDetailView({
         reasoning: humanReasoning,
       });
       onSessionUpdated({ ...session, human_judgment: saved });
-      setJudgmentSavedMsg("Your personal judgment has been saved separately from AI rulings.");
+      setJudgmentSavedMsg("Your judgment has been saved separately from AI rulings.");
     } catch (err) {
       setActionError(err instanceof ApiError ? err.message : "Failed to save judgment.");
     } finally {
@@ -127,36 +153,69 @@ export function SessionDetailView({
   }
 
   return (
-    <div className="stack-lg">
-      <section className="card stack" aria-labelledby="session-title-heading">
-        <div className="row-between">
+    <div className="workspace-shell">
+      <div className="workspace-topbar">
+        <nav aria-label="Breadcrumb" className="breadcrumb">
+          <button type="button" className="breadcrumb-link" onClick={onBackToSessions}>
+            Sessions
+          </button>
+          <span className="breadcrumb-sep" aria-hidden="true">
+            /
+          </span>
+          <span className="breadcrumb-current">
+            {session.case_title || session.case_snapshot?.title}
+          </span>
+        </nav>
+
+        <div className="workspace-header-row">
           <div>
-            <div className="badge-row">
-              <span className="badge">Session: {session.status}</span>
-              <span className="badge">{session.mode}</span>
-              <span className="badge">
-                {session.case_code || session.case_snapshot?.case_id} · v{session.case_version}
+            <div className="workspace-title-line">
+              <h2 id="session-title-heading">
+                {session.case_title || session.case_snapshot?.title}
+              </h2>
+              <span
+                className={`badge ${
+                  session.status === "COMPLETED"
+                    ? "badge-ok"
+                    : session.status === "PARTIAL"
+                      ? "badge-warn"
+                      : ""
+                }`}
+              >
+                {formatSessionStatus(session.status)}
               </span>
             </div>
-            <h2 id="session-title-heading">{session.case_title || session.case_snapshot?.title}</h2>
-            <p className="case-question">{session.case_snapshot?.central_question}</p>
+            <p className="workspace-meta">
+              {formatModeLabel(session.mode)} · {session.case_code || session.case_snapshot?.case_id} v{session.case_version} · {summaryLine}
+            </p>
           </div>
-          <div className="btn-row">
-            <button type="button" className="btn btn-secondary" onClick={onBackToSessions}>
-              All sessions
-            </button>
-          </div>
+        </div>
+      </div>
+
+      <section className="card workspace-card stack" aria-labelledby="session-title-heading">
+        <div className="central-question-callout">
+          <span className="section-kicker">Central Question</span>
+          <p className="case-question">{session.case_snapshot?.central_question}</p>
         </div>
 
         <div className="tab-row" role="tablist" aria-label="Session view tabs">
           <button
             type="button"
             role="tab"
-            aria-selected={tab === "deliberation"}
-            className={`btn btn-tab ${tab === "deliberation" ? "is-active" : ""}`}
-            onClick={() => setTab("deliberation")}
+            aria-selected={tab === "rulings"}
+            className={`btn btn-tab ${tab === "rulings" ? "is-active" : ""}`}
+            onClick={() => setTab("rulings")}
           >
-            Deliberation &amp; Rulings
+            Rulings &amp; Judgment
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "advocates"}
+            className={`btn btn-tab ${tab === "advocates" ? "is-active" : ""}`}
+            onClick={() => setTab("advocates")}
+          >
+            Advocate Briefs ({advocates.length})
           </button>
           <button
             type="button"
@@ -165,17 +224,9 @@ export function SessionDetailView({
             className={`btn btn-tab ${tab === "audit" ? "is-active" : ""}`}
             onClick={() => setTab("audit")}
           >
-            Inspect Audit Trail
+            Audit Trail
           </button>
         </div>
-
-        <ol className="stages-strip" aria-label="Deliberation stages">
-          {stageItems.map((st) => (
-            <li key={st.label} className={`stage-chip ${st.done ? "is-done" : ""}`}>
-              <span aria-hidden="true">{st.done ? "✓" : "○"}</span> {st.label}
-            </li>
-          ))}
-        </ol>
 
         {actionError && (
           <div className="alert alert-error" role="alert">
@@ -185,7 +236,7 @@ export function SessionDetailView({
 
         {session.status === "BLOCKED_ADVOCATES" && (
           <div className="alert alert-error" role="alert">
-            <strong>Judge stage blocked:</strong> All four advocate submissions must pass validation before judges begin. Retry any failed or invalid advocate below.
+            <strong>Judge stage blocked:</strong> All four advocate briefs must pass validation before judges begin. Open <strong>Advocate Briefs</strong> to retry any failed or invalid role.
           </div>
         )}
 
@@ -196,100 +247,13 @@ export function SessionDetailView({
         )}
       </section>
 
-      {tab === "deliberation" ? (
-        <>
-          <section className="stack" aria-labelledby="advocates-heading">
-            <div>
-              <h2 id="advocates-heading">Advocate submissions (isolated)</h2>
-              <p className="muted">
-                Each advocate receives only the charge sheet and its own profile, never another advocate&apos;s draft.
-              </p>
-            </div>
-
-            <div className="grid-cards">
-              {advocates.map((run) => {
-                const output = run.status === "COMPLETED" && isAdvocateOutput(run.output) ? run.output : null;
-                const canRetry = run.status === "FAILED" || run.status === "INVALID_OUTPUT";
-                return (
-                  <article key={run.id} className="card stack">
-                    <div className="row-between">
-                      <div>
-                        <span className="badge">Advocate · {run.role_key}</span>
-                        <h3>{run.display_name}</h3>
-                      </div>
-                      <span className={`status-pill status-${run.status.toLowerCase()}`}>
-                        <span aria-hidden="true">{STATUS_ICON[run.status]}</span> {STATUS_LABEL[run.status]}
-                      </span>
-                    </div>
-
-                    <p className="small muted">
-                      Model: <code>{run.assigned_model}</code> · Attempts: {run.latest_attempt_number}
-                      {run.latency_ms !== null ? ` · ${run.latency_ms} ms` : ""}
-                    </p>
-
-                    {output ? (
-                      <div className="stack-sm">
-                        <p>
-                          <strong>Position:</strong> {output.position}
-                        </p>
-                        <div>
-                          <strong>Argument points:</strong>
-                          <ul className="plain-list">
-                            {output.argument.map((pt, idx) => (
-                              <li key={idx}>{pt}</li>
-                            ))}
-                          </ul>
-                        </div>
-                        <p>
-                          <strong>Strongest point against:</strong> {output.strongest_point_against}
-                        </p>
-                        <p>
-                          <strong>Answer:</strong> {output.strongest_point_answer}
-                        </p>
-                        <p>
-                          <strong>Doubt:</strong> {output.doubt}
-                        </p>
-                        <p>
-                          <strong>Closing:</strong> {output.closing}
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="subpanel">
-                        <p className="muted">
-                          {run.status === "PENDING"
-                            ? "Waiting to execute."
-                            : run.error_message || "No validated submission available."}
-                        </p>
-                        {run.validation_errors && run.validation_errors.length > 0 && (
-                          <ul className="plain-list error-text">
-                            {run.validation_errors.map((err, i) => (
-                              <li key={i}>{err}</li>
-                            ))}
-                          </ul>
-                        )}
-                        {canRetry && (
-                          <button
-                            type="button"
-                            className="btn btn-primary"
-                            disabled={busyRole === run.role_key}
-                            onClick={() => handleRetry(run.role_key)}
-                          >
-                            {busyRole === run.role_key ? "Retrying..." : "Retry advocate"}
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-
+      {tab === "rulings" && (
+        <div className="stack-lg">
           <section className="stack" aria-labelledby="judges-heading">
             <div>
-              <h2 id="judges-heading">Independent judge rulings (never combined)</h2>
-              <p className="muted">
-                Each judge evaluates the charge sheet and all four validated advocate arguments independently, without seeing any other judge&apos;s ruling.
+              <h3 id="judges-heading">Independent judge rulings</h3>
+              <p className="muted small">
+                Each judge ruled independently without seeing any other judge&apos;s verdict. Rulings are never averaged or combined.
               </p>
             </div>
 
@@ -302,7 +266,7 @@ export function SessionDetailView({
                   <article key={run.id} className="card stack">
                     <div className="row-between">
                       <div>
-                        <span className="badge">Judge · {run.role_key}</span>
+                        <span className="section-kicker">{run.role_key.replace("_", " ")}</span>
                         <h3>{run.display_name}</h3>
                       </div>
                       <span className={`status-pill status-${run.status.toLowerCase()}`}>
@@ -311,7 +275,7 @@ export function SessionDetailView({
                     </div>
 
                     <p className="small muted">
-                      Model: <code>{run.assigned_model}</code> · Attempts: {run.latest_attempt_number}
+                      Model: <code>{run.assigned_model}</code>
                     </p>
 
                     {output ? (
@@ -343,7 +307,6 @@ export function SessionDetailView({
                       </div>
                     ) : (
                       <div className="subpanel">
-                        {/* Never display a verdict badge or verdict-shaped placeholder when failed/invalid/pending */}
                         <p className="muted">
                           {run.status === "PENDING"
                             ? advocatesPassed
@@ -361,7 +324,7 @@ export function SessionDetailView({
                         {canRetry && (
                           <button
                             type="button"
-                            className="btn btn-primary"
+                            className="btn btn-primary btn-sm"
                             disabled={busyRole === run.role_key}
                             onClick={() => handleRetry(run.role_key)}
                           >
@@ -377,10 +340,13 @@ export function SessionDetailView({
           </section>
 
           <section className="card human-judgment-card stack" aria-labelledby="human-judgment-heading">
-            <h2 id="human-judgment-heading">Your judgment</h2>
-            <p className="muted">
-              The Tribunal assists your examination; the final decision remains yours alone and does not alter any agent ruling above.
-            </p>
+            <div>
+              <span className="section-kicker">Final Decision</span>
+              <h3 id="human-judgment-heading">Your judgment</h3>
+              <p className="muted small">
+                The final decision remains yours alone and is stored separately from all AI rulings.
+              </p>
+            </div>
 
             {!judgesSettled ? (
               <p className="muted">
@@ -408,7 +374,7 @@ export function SessionDetailView({
                   <label htmlFor="human-reasoning">Your reasoning (optional)</label>
                   <textarea
                     id="human-reasoning"
-                    rows={4}
+                    rows={3}
                     value={humanReasoning}
                     onChange={(e) => setHumanReasoning(e.target.value)}
                     placeholder="Explain which facts, principles, or doubts weighed most heavily in your judgment..."
@@ -429,10 +395,122 @@ export function SessionDetailView({
               </form>
             )}
           </section>
-        </>
-      ) : (
+        </div>
+      )}
+
+      {tab === "advocates" && (
+        <section className="stack" aria-labelledby="advocates-heading">
+          <div>
+            <h3 id="advocates-heading">Isolated advocate briefs</h3>
+            <p className="muted small">
+              Each advocate received only the charge sheet and its own profile, never another advocate&apos;s draft.
+            </p>
+          </div>
+
+          <div className="grid-cards">
+            {advocates.map((run) => {
+              const output = run.status === "COMPLETED" && isAdvocateOutput(run.output) ? run.output : null;
+              const canRetry = run.status === "FAILED" || run.status === "INVALID_OUTPUT";
+              const isExpanded = Boolean(expandedAdvocates[run.role_key]);
+
+              return (
+                <article key={run.id} className="card stack">
+                  <div className="row-between">
+                    <div>
+                      <span className="section-kicker">{run.role_key.replace("_", " ")}</span>
+                      <h3>{run.display_name}</h3>
+                    </div>
+                    <span className={`status-pill status-${run.status.toLowerCase()}`}>
+                      <span aria-hidden="true">{STATUS_ICON[run.status]}</span> {STATUS_LABEL[run.status]}
+                    </span>
+                  </div>
+
+                  <p className="small muted">
+                    Model: <code>{run.assigned_model}</code>
+                  </p>
+
+                  {output ? (
+                    <div className="stack-sm">
+                      <p>
+                        <strong>Position:</strong> {output.position}
+                      </p>
+
+                      {isExpanded && (
+                        <div className="stack-sm brief-expanded">
+                          <div>
+                            <strong>Argument points:</strong>
+                            <ul className="plain-list">
+                              {output.argument.map((pt, idx) => (
+                                <li key={idx}>{pt}</li>
+                              ))}
+                            </ul>
+                          </div>
+                          <p>
+                            <strong>Strongest point against:</strong> {output.strongest_point_against}
+                          </p>
+                          <p>
+                            <strong>Answer:</strong> {output.strongest_point_answer}
+                          </p>
+                          <p>
+                            <strong>Doubt:</strong> {output.doubt}
+                          </p>
+                          <p>
+                            <strong>Closing:</strong> {output.closing}
+                          </p>
+                        </div>
+                      )}
+
+                      <div>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => toggleAdvocate(run.role_key)}
+                        >
+                          {isExpanded ? "Hide full brief" : "Read full brief"}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="subpanel">
+                      <p className="muted">
+                        {run.status === "PENDING"
+                          ? "Waiting to execute."
+                          : run.error_message || "No validated submission available."}
+                      </p>
+                      {run.validation_errors && run.validation_errors.length > 0 && (
+                        <ul className="plain-list error-text">
+                          {run.validation_errors.map((err, i) => (
+                            <li key={i}>{err}</li>
+                          ))}
+                        </ul>
+                      )}
+                      {canRetry && (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          disabled={busyRole === run.role_key}
+                          onClick={() => handleRetry(run.role_key)}
+                        >
+                          {busyRole === run.role_key ? "Retrying..." : "Retry advocate"}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {tab === "audit" && (
         <section className="card stack" aria-labelledby="audit-heading">
-          <h2 id="audit-heading">Session audit trail</h2>
+          <div>
+            <h3 id="audit-heading">Session audit trail</h3>
+            <p className="muted small">
+              Technical execution record for verification, retry history, and usage tracking.
+            </p>
+          </div>
           {auditError && (
             <div className="alert alert-error" role="alert">
               {auditError}
@@ -448,10 +526,10 @@ export function SessionDetailView({
                     <strong>Case:</strong> {audit.case_code} (v{audit.case_version})
                   </p>
                   <p>
-                    <strong>Mode:</strong> {audit.mode}
+                    <strong>Mode:</strong> {formatModeLabel(audit.mode)}
                   </p>
                   <p>
-                    <strong>Status:</strong> {audit.status}
+                    <strong>Status:</strong> {formatSessionStatus(audit.status)}
                   </p>
                 </div>
                 <div className="subpanel">
