@@ -16,6 +16,7 @@ from app.schemas.case import (
 )
 from app.services.case_service import (
     create_user_case,
+    delete_user_case,
     duplicate_case_for_user,
     get_readable_case,
     list_accessible_cases,
@@ -88,6 +89,16 @@ def validate_case(
     """Validate structural completeness and optionally confirm the charge sheet."""
     confirm = payload.confirm if payload is not None else True
     return validate_case_record(db, current_user, case_id, confirm=confirm)
+
+
+@router.delete("/{case_id}")
+def delete_case(
+    case_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    """Delete a user-owned draft or customized copy (prepared base cases are protected)."""
+    return delete_user_case(db, current_user, case_id)
 
 
 @router.get("/{case_id}/advocates", response_model=AdvocateProfileSet)

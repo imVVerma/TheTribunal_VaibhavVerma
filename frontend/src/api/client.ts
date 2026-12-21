@@ -84,6 +84,10 @@ export const api = {
     }),
   duplicateCase: (caseId: string) =>
     apiFetch<ChargeSheet>(`/api/cases/${encodeURIComponent(caseId)}/duplicate`, { method: "POST" }),
+  deleteCase: (caseId: string) =>
+    apiFetch<{ message: string; case_id: string }>(`/api/cases/${encodeURIComponent(caseId)}`, {
+      method: "DELETE",
+    }),
   validateCase: (caseId: string, confirm = true) =>
     apiFetch<CaseValidationReport>(`/api/cases/${encodeURIComponent(caseId)}/validate`, {
       method: "POST",

@@ -2,8 +2,8 @@
 
 **Project:** The Tribunal  
 **Status:** Interface design brief  
-**Version:** 0.1  
-**Last updated:** 17 December 2026
+**Version:** 0.2  
+**Last updated:** 18 December 2026
 
 ## 1. Design intent
 
@@ -45,14 +45,14 @@ A case page should offer clear actions to start a session or create a customized
 
 The first screen should present two clear paths:
 
-### Explore cases
-Show a searchable/browsable list of prepared cases. Each case preview should include:
-- Title.
+### Explore cases (Two-step Library → Workspace)
+Show a searchable/browsable Case Library first, with a prominent filter toolbar directly above the case cards (search input by title/ID/question, type filter pills for Prepared vs. Custom/Copies, and match count). Each case card should include:
+- Title and case ID/type badges.
 - Central question.
 - Short summary.
 - Case category, if useful.
 - Evidence-boundary preview.
-- Action to inspect the charge sheet.
+- Action (**Open in workspace**) to switch into the focused single-case workspace (which includes a **Back to Case Library** action).
 
 ### Create a case
 Open a guided, multi-section form. Do not place every field in one intimidating wall of inputs.
@@ -68,19 +68,15 @@ Suggested sections:
 
 Allow users to save a draft and review a complete charge-sheet preview before submission.
 
-For a prepared case, offer **Use this case** and, where supported, **Customize a copy**. Make clear that a customized copy does not alter the original.
+For a prepared case, offer **Open in workspace** and **Customize a copy**. Clicking **Customize a copy** creates an editable copy without altering the original and opens the pre-filled Case Builder in edit mode; existing custom/copied drafts also expose **Edit draft**.
 
 ## 5. Charge-sheet review
 
-Before starting a Tribunal session, show the assembled charge sheet in a readable review view.
-
-Use separate visual sections for:
-- Agreed facts.
-- Disputed claims.
-- Background.
-- Evidence allowed.
-- Evidence excluded.
-- Questions for deliberation.
+Before starting a Tribunal session, show the assembled charge sheet inside the Case Workspace with the central question pinned at the top and clean tabbed sections underneath:
+- **Overview** (decision-maker, charge/action under review, background).
+- **Agreed facts** (with item count).
+- **Disputed claims** (with item count).
+- **Evidence & questions** (allowed sources, exclusions, deliberation questions).
 
 Include a clear statement that structural validation does not independently verify the truth of user-provided content. Require the user to confirm the charge sheet before proceeding.
 

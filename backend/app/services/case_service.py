@@ -3,11 +3,11 @@
 import uuid
 
 from fastapi import HTTPException, status
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.dependencies.auth import require_owner
-from app.models.entities import AuditEvent, CaseRecord, User
+from app.models.entities import AuditEvent, CaseRecord, TribunalSession, User
 from app.schemas.case import (
     CaseCreateRequest,
     CaseRecordOut,
@@ -334,3 +334,48 @@ def validate_case_record(
         errors=errors,
         warnings=warnings,
     )
+
+
+def delete_user_case(
+    db: Session,
+    current_user: User,
+    case_identifier: str,
+) -> dict[str, str]:
+    """Delete a user-owned draft or customized copy. Base prepared cases are protected."""
+    record = find_case_by_identifier(db, case_identifier)
+    if record is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Case '{case_identifier}' not found.",
+        )
+    if record.case_type == CaseType.PREPARED.value:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Prepared base cases cannot be deleted.",
+        )
+    require_owner(record.owner_user_id, current_user)
+
+    linked_sessions = db.scalar(
+        select(func.count(TribunalSession.id)).where(TribunalSession.case_id == record.id)
+    )
+    if linked_sessions and linked_sessions > 0:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Cannot delete '{record.case_code}' because it has {linked_sessions} "
+                f"deliberation session(s) attached. Audit history is preserved."
+            ),
+        )
+
+    case_code = record.case_code
+    db.delete(record)
+    db.add(
+        AuditEvent(
+            user_id=current_user.id,
+            event_type="case_deleted",
+            actor=current_user.id,
+            details={"case_id": case_code, "case_type": record.case_type},
+        )
+    )
+    db.commit()
+    return {"message": f"Deleted case {case_code}.", "case_id": case_code}

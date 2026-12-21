@@ -1,20 +1,26 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { api, ApiError } from "../api/client";
 import type { UserPublic } from "../types/tribunal";
 
 interface AuthPanelProps {
   user: UserPublic | null;
+  initialMode?: "login" | "register";
   onAuthChange: (user: UserPublic | null) => void;
 }
 
-export function AuthPanel({ user, onAuthChange }: AuthPanelProps) {
-  const [mode, setMode] = useState<"login" | "register">("login");
+export function AuthPanel({ user, initialMode = "login", onAuthChange }: AuthPanelProps) {
+  const [mode, setMode] = useState<"login" | "register">(initialMode);
   const [email, setEmail] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
   const [inviteCode, setInviteCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setMode(initialMode);
+    setError(null);
+  }, [initialMode]);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();

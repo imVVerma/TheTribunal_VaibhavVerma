@@ -192,6 +192,28 @@ This file preserves the engineering audit trail linking **Intent → Specificati
 - **Decisions / Spec updates:** None.
 - **Model / API usage:** None (`BUDGET.md` unchanged; no live LLM API calls).
 
+### Turn 008 — Case Library & Workspace UX Refinement (Two-Step, Tabbed Review, Editable Copies, Filter Toolbar)
+- **Date:** 2026-12-18
+- **Agent / Tool:** Antigravity
+- **Workflow stages covered:** Intent, Specification, Context, Plan, Execution, Verification, Audit trail
+- **Pre-turn commit:** `9546477` (`Turn 007: Pre-checkpoint verification, API docs, and configurable Vite proxy`)
+- **Goal / Prompt summary:** Address user testing feedback by separating the Case Library from the Case Workspace (`Open in workspace →` / `← Back to Case Library`), replacing the dense 4-card grid with a pinned Central Question plus Tabbed Charge-Sheet sections (`Overview`, `Agreed Facts`, `Disputed Claims`, `Evidence & Questions`), wiring `Customize a copy` and `Edit draft` to a pre-filled `CaseBuilderView` (`PATCH /api/cases/{case_id}`), and placing a prominent search/filter toolbar directly above the case cards.
+- **Plan:** Update `DESIGN.md` (v0.2) with the agreed UX decisions; add `editingCase` support to `CaseBuilderView.tsx`; refactor `CaseLibraryView.tsx` into Two-Step + Tabbed Workspace + Filter Toolbar; update `App.tsx`, `index.css`, and `App.test.tsx`; verify with `pytest`, `vitest`, and `vite build`.
+- **Files changed:**
+  - Updated `DESIGN.md` (v0.2)
+  - Updated `frontend/src/components/CaseBuilderView.tsx`, `frontend/src/components/CaseLibraryView.tsx`, `frontend/src/App.tsx`, `frontend/src/index.css`, `frontend/src/App.test.tsx`
+  - Updated `README.md` and `AUDIT_LOG.md`
+- **Verification run:**
+  - Backend: `backend\.venv\Scripts\pytest.exe backend -v` → **19 passed** (`9.95s`).
+  - Frontend tests: `npm test` (`vitest run`) in `frontend/` → **3 passed** (`App.test.tsx`: covers Two-Step navigation, filter toolbar, tabbed charge-sheet switching, `Customize a copy` opening pre-filled edit mode, and separate judge/human judgment behavior).
+  - Frontend build: `npm run build` (`tsc -b && vite build`) in `frontend/` → **passed** (`36 modules transformed`).
+- **Unverified / limitations:**
+  - Interactive browser click-through on the updated UX awaits user verification on `http://localhost:5173`.
+  - Live LLM provider adapters, PostgreSQL deployment, and `SPEC.md` §10 mode-comparison batch runs remain for the upcoming Final-milestone turns.
+- **Decisions / Spec updates:**
+  - `DESIGN.md` §4–5 updated to specify Two-Step `Case Library → Case Workspace`, prominent filter toolbar with type pills + count, Tabbed Charge-Sheet review, and `Customize a copy` / `Edit draft` edit-mode routing.
+- **Model / API usage:** None (`BUDGET.md` unchanged; deterministic offline mock adapter only).
+
 ---
 
 ## Entry Template (Copy for New Turns)

@@ -39,6 +39,14 @@ const SAMPLE_CASE: ChargeSheet = {
   is_confirmed: true,
 };
 
+const CUSTOM_COPY: ChargeSheet = {
+  ...SAMPLE_CASE,
+  case_id: "CPY-1234ABCD",
+  case_type: "CUSTOMIZED_COPY",
+  title: "The killing of Daenerys Targaryen (Custom Copy)",
+  is_confirmed: false,
+};
+
 const SMALL_CATALOGUE: ModelCatalogueOut = {
   models: [
     {
@@ -56,7 +64,7 @@ const SMALL_CATALOGUE: ModelCatalogueOut = {
 };
 
 describe("The Tribunal UI", () => {
-  it("renders navigation, separated agreed facts vs disputed claims, and blocks Multi-Model Room when <7 models exist", async () => {
+  it("supports two-step Library->Workspace navigation, prominent filter toolbar, tabbed charge-sheet review, and blocks Multi-Model Room when <7 models exist", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
@@ -82,23 +90,115 @@ describe("The Tribunal UI", () => {
 
     render(<App />);
 
-    expect(screen.getByRole("heading", { name: "The Tribunal" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Cases" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Create a case" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "My sessions" })).toBeInTheDocument();
+    // Default view is the landing page with navbar auth buttons (no Account pill)
+    expect(screen.getByRole("button", { name: /The Tribunal/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Log in" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign up" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Account" })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /Test hard decisions in a courtroom/i })
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Explore Case Library/i }));
+
+    expect(screen.getByRole("search", { name: "Filter cases" })).toBeInTheDocument();
 
     await waitFor(() => {
-      expect(screen.getByText(/Surrender bells rang/i)).toBeInTheDocument();
+      expect(screen.getByText("Showing 1 of 1 cases")).toBeInTheDocument();
     });
 
-    expect(screen.getByText(/Agreed facts \(established for this case\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/Disputed claims \(open to challenge\)/i)).toBeInTheDocument();
-    expect(
-      screen.getByText(/Multi-Model Room requires 7 distinct available model identities/i)
-    ).toBeInTheDocument();
+    // Base case never offers a Delete button
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+
+    // Step 1: Library card shows "Open workspace →" and hides full fact lists until opened
+    expect(screen.queryByRole("tab", { name: /Agreed Facts/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Open workspace/i }));
+
+    // Step 2: Workspace shows Back button, pinned central question, tabbed sections, and mode selector
+    expect(screen.getByRole("button", { name: /Back to Case Library/i })).toBeInTheDocument();
+    const factsTab = screen.getByRole("tab", { name: "Agreed Facts (1)" });
+    const claimsTab = screen.getByRole("tab", { name: "Disputed Claims (1)" });
+
+    fireEvent.click(factsTab);
+    expect(screen.getByText(/Surrender bells rang/i)).toBeInTheDocument();
+
+    fireEvent.click(claimsTab);
+    expect(screen.getByText(/More mass killing was imminent/i)).toBeInTheDocument();
 
     const multiRadio = screen.getByRole("radio", { name: /Multi-Model Room/i });
     expect(multiRadio).toBeDisabled();
+
+    // Returning to library restores cards
+    fireEvent.click(screen.getByRole("button", { name: /Back to Case Library/i }));
+    expect(screen.getByRole("button", { name: /Open workspace/i })).toBeInTheDocument();
+  });
+
+  it("opens pre-filled Case Builder in edit mode when Duplicate is clicked and supports deleting copies", async () => {
+    let currentCases: ChargeSheet[] = [SAMPLE_CASE, CUSTOM_COPY];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes("/api/auth/me")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            id: "u1",
+            email: "user@example.com",
+            display_name: "Reviewer",
+            created_at: "2026-12-18T00:00:00Z",
+          }),
+        };
+      }
+      if (url.includes("/api/models")) {
+        return { ok: true, status: 200, json: async () => SMALL_CATALOGUE };
+      }
+      if (url.includes("/api/sessions")) {
+        return { ok: true, status: 200, json: async () => [] };
+      }
+      if (url.includes(`/api/cases/${CUSTOM_COPY.case_id}`) && init?.method === "DELETE") {
+        currentCases = [SAMPLE_CASE];
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ message: "Deleted", case_id: CUSTOM_COPY.case_id }),
+        };
+      }
+      if (url.includes("/api/cases/TRB-JS-001/duplicate") && init?.method === "POST") {
+        return { ok: true, status: 201, json: async () => CUSTOM_COPY };
+      }
+      if (url.includes("/api/cases")) {
+        return { ok: true, status: 200, json: async () => currentCases };
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+
+    // Navigate from landing page to Cases
+    fireEvent.click(screen.getByRole("button", { name: "Cases" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
+    });
+
+    // Inline delete confirmation removes the copy while keeping the base case
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm delete" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Showing 1 of 1 cases")).toBeInTheDocument();
+    });
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+
+    // Duplicate opens Case Builder in edit mode
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /Edit draft:/i })).toBeInTheDocument();
+      expect(screen.getByLabelText("Case title")).toHaveValue(CUSTOM_COPY.title);
+    });
+    expect(screen.getByRole("button", { name: "Save changes & validate draft" })).toBeInTheDocument();
   });
 
   it("displays separate judge rulings, never shows a verdict for invalid/failed judges, renders untrusted text safely, and supports UNDECIDED human judgment", () => {
@@ -289,15 +389,11 @@ describe("The Tribunal UI", () => {
       />
     );
 
-    // Partial banner visible, script text rendered literally as plain text
     expect(screen.getByText(/Partial session:/i)).toBeInTheDocument();
     expect(screen.getByText(/<script>alert\('xss'\)<\/script>/)).toBeInTheDocument();
-
-    // Only one independent verdict box is rendered (Judge A); invalid/failed judges show Retry buttons instead
     expect(screen.getAllByText(/Independent verdict/i)).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: "Retry judge" })).toHaveLength(2);
 
-    // Human judgment includes UNDECIDED separate from AI judge verdicts
     const undecidedRadio = screen.getByRole("radio", { name: "UNDECIDED" });
     fireEvent.click(undecidedRadio);
     expect(undecidedRadio).toBeChecked();
