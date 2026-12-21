@@ -460,18 +460,32 @@ describe("The Tribunal UI", () => {
 
     expect(screen.getByText(/Partial session:/i)).toBeInTheDocument();
 
-    // Step 1 (default): Hear both sides (Defense & Prosecution) with escaped untrusted text
-    expect(screen.getByRole("heading", { name: /Step 1: Hear both sides/i })).toBeInTheDocument();
+    // Persistent View Charge Sheet drawer works from any stage
+    fireEvent.click(screen.getByRole("button", { name: "View Charge Sheet" }));
+    expect(screen.getByRole("dialog", { name: "Case Charge Sheet" })).toBeInTheDocument();
+    expect(screen.getByText(/Surrender bells rang/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog", { name: "Case Charge Sheet" })).not.toBeInTheDocument();
+
+    // Stage 1 (default): Hear both sides (Defense & Prosecution) with escaped untrusted text
+    expect(screen.getByRole("heading", { name: /Stage 1: Hear both sides/i })).toBeInTheDocument();
     expect(screen.getByText(/<script>alert\('xss'\)<\/script>/)).toBeInTheDocument();
 
-    // Step 2: Independent Judge Rulings
+    // Stage 2: Independent Judge Rulings
     fireEvent.click(screen.getByRole("button", { name: /Continue to Judge Rulings/i }));
     expect(screen.getAllByText(/Independent verdict/i)).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: "Retry judge" })).toHaveLength(2);
 
-    // Step 3: Separate Human Judgment with compact judge summary strip
-    fireEvent.click(screen.getByRole("button", { name: /Record Your Judgment/i }));
-    expect(screen.getByText(/Judge A:/i)).toBeInTheDocument();
+    // Stage 3: Presentation-only Compare & Weigh matrix
+    fireEvent.click(screen.getByRole("button", { name: "Compare & Weigh →" }));
+    expect(screen.getByRole("heading", { name: "Compare & Weigh" })).toBeInTheDocument();
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(screen.getByText(/Public lawful authority/i)).toBeInTheDocument();
+
+    // Stage 4: Separate Human Judgment with reflection prompts and context
+    fireEvent.click(screen.getByRole("button", { name: /Proceed to Your Judgment/i }));
+    expect(screen.getByText("Reflection prompts (optional)")).toBeInTheDocument();
+    expect(screen.getByText(/Judge A/i)).toBeInTheDocument();
     const undecidedRadio = screen.getByRole("radio", { name: "UNDECIDED" });
     fireEvent.click(undecidedRadio);
     expect(undecidedRadio).toBeChecked();
