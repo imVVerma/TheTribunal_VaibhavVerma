@@ -13,6 +13,7 @@ from app.schemas.session import (
 )
 
 _DISPLAY_NAMES = {
+    "openai/gpt-4o-mini": "GPT-4o Mini (OpenAI)",
     "upstage/solar-mini-4-5": "Solar Mini 4.5 (Upstage)",
     "qwen/qwen3.7-flash": "Qwen 3.7 Flash (Alibaba)",
     "amazon/nova-lite-v1": "Nova Lite v1 (Amazon)",
