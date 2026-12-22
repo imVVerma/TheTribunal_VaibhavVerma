@@ -39,3 +39,6 @@ logs/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local audit reports
+audit-*.md

@@ -256,6 +256,7 @@ export interface SessionSummary {
   case_version: string;
   mode: string;
   status: string;
+  human_verdict?: HumanVerdict | null;
   created_at: string;
 }
 

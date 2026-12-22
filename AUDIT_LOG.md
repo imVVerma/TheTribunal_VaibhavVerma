@@ -232,3 +232,26 @@ This file preserves the engineering audit trail linking **Intent → Specificati
 - **Decisions / Spec updates:** <Any updates to SPEC.md, CONTEXT.md, ARCHITECTURE.md, or BUDGET.md>
 - **Post-turn commit:** <commit hash and summary>
 ```
+
+
+## Turn — Live AICredits Integration, 6-Audit Synthesis & Polish (`expt-vaibhav`, 2026-12-22)
+
+- **AICredits gateway wired (`providers.py`, `model_catalogue.py`, `config.py`):** OpenAI-compatible HTTP adapter for `https://api.aicredits.in/v1` with bounded exponential backoff (`502`/`503`/`504`/timeouts, max 2 retries), actual returned model ID preservation (`attempt.model_id`), and 7 live models alongside 7 offline mock models.
+- **Prompt constraint tightened (`prompts.py`):** Added explicit `EXACTLY 3 items` instruction for advocate `argument` array, resolving `upstage/solar-mini-4-5` `INVALID_OUTPUT` on first retry.
+- **Audits recorded:** `audit-antigravity.md`, `audit-antigravity-v2.md`, `audit-antigravity-v3.md`, `audit-codex.md`, `audit-codex-v2.md`, `audit-codex-v3.md`.
+- **Synthesis fixes applied:**
+  - `SessionSummary.human_verdict` returned from `/api/sessions` and shown in `SessionsListView.tsx` alongside plain-language statuses (`Some responses missing`, `Could not start`, `Run failed`).
+  - `SessionDetailView.tsx`: replaced misleading `$0.000000 (7 unavailable)` with `Cost unavailable (not reported by provider)`, labeled `Sum of role-call latency`, stripped `aicredits/`/`mock/` prefixes on primary cards, simplified `Compare & Weigh` labels, and added plain-language verdict definitions in Stage 4.
+  - `AuthPanel.tsx` & `index.css`: segmented `Log in / Sign up` tabs with proper spacing, fixed Register subtitle, consistent naming, and optional invite-code helper text.
+  - `CaseLibraryView.tsx`: live elapsed timer + stage hint while deliberation runs; renamed `Duplicate` to `Make copy` with tooltip.
+  - `LandingView.tsx`: plain-language copy pass replacing legal/technical jargon.
+  - `frontend/index.html`: inline SVG favicon (eliminates console `404`).
+- **Verification:** Backend `pytest` + frontend `vitest` + `tsc -b && vite build` executed prior to commit.
+
+## Turn — Model Swap, Stage Parallelization & `BUDGET.md` Update (`expt-vaibhav`, 2026-12-22)
+
+- **Benchmark basis:** 14-run Latin-Square on `USR-D9A68462` (`92` live calls, `189,437` in / `78,098` out tokens, **`$0.049408` / ~₹4.57**; `33/33` completed judge rulings unanimously `NOT JUSTIFIED`).
+- **Model swap (`.env`, `.env.example`):** Replaced `upstage/solar-mini-4-5` (**2/11 = 18.2%** 4-item schema failures causing `S1` & `M7` blocks) with **`openai/gpt-4o-mini`** (`$0.15 / $0.60` per 1M tokens, verified live at `1.92s` / ₹0.0041 probe cost vs `gpt-4.1-mini` at `2.4×` cost).
+- **Stage parallelization (`backend/app/services/orchestrator.py`):** Added `_execute_stage_parallel()` using `ThreadPoolExecutor` for isolated Phase 1 (4 advocates) and Phase 2 (3 judges) HTTP calls to cut Multi-Model wall time (`54.9–67.5s` sequential sum → `max(adv) + max(judge)`). All SQLAlchemy `Session` access, validation, and audit writes stay single-threaded on the main thread in deterministic role order; the advocate validation barrier remains strictly enforced. Rationale documented directly in module/function docstrings.
+- **Budget updated (`BUDGET.md`):** Recorded live AICredits `/v1/models` pricing, 14-run benchmark table, per-model averages, running totals, and 2026-12-22 change notes (`94` total calls including 2 swap probes ≈ **`$0.049558` / ~₹4.58**).
+- **Detailed report:** `audit-observations-and-decisions.md` (gitignored).

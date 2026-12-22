@@ -94,12 +94,12 @@ describe("The Tribunal UI", () => {
 
     // Clicking Explore Case Library redirects to auth
     fireEvent.click(screen.getByRole("button", { name: /Explore Case Library/i }));
-    expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Log in" })).toBeInTheDocument();
 
     // Back home and click Create a custom case -> auth
     fireEvent.click(screen.getByRole("button", { name: /The Tribunal/i }));
     fireEvent.click(screen.getByRole("button", { name: "Create a custom case" }));
-    expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Log in" })).toBeInTheDocument();
 
     // Back home and wait for featured case -> Inspect charge sheet -> auth
     fireEvent.click(screen.getByRole("button", { name: /The Tribunal/i }));
@@ -107,7 +107,7 @@ describe("The Tribunal UI", () => {
       expect(screen.getByRole("button", { name: /Inspect charge sheet/i })).toBeInTheDocument();
     });
     fireEvent.click(screen.getByRole("button", { name: /Inspect charge sheet/i }));
-    expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Log in" })).toBeInTheDocument();
   });
 
   it("supports two-step Library->Workspace navigation, prominent filter toolbar, tabbed charge-sheet review, and blocks Multi-Model Room when <7 models exist", async () => {
@@ -258,8 +258,8 @@ describe("The Tribunal UI", () => {
     });
     expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
 
-    // Duplicate opens Case Builder in edit mode
-    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+    // Make copy opens Case Builder in edit mode
+    fireEvent.click(screen.getByRole("button", { name: "Make copy" }));
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: /Edit draft:/i })).toBeInTheDocument();

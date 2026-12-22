@@ -67,7 +67,19 @@ export function CaseLibraryView({
   const [validationReport, setValidationReport] = useState<CaseValidationReport | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!busy) {
+      setElapsedSeconds(0);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setElapsedSeconds((s) => s + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [busy]);
 
   const selectedCase = selectedCaseId
     ? cases.find((c) => c.case_id === selectedCaseId) ?? null
@@ -341,9 +353,10 @@ export function CaseLibraryView({
                           type="button"
                           className="btn btn-secondary btn-sm"
                           disabled={busy}
+                          title="Make an editable personal copy (original stays unchanged)"
                           onClick={() => void handleDuplicateAndEdit(item.case_id)}
                         >
-                          Duplicate
+                          Make copy
                         </button>
                       ) : (
                         <>
@@ -747,14 +760,18 @@ export function CaseLibraryView({
                 onClick={handleStartSession}
               >
                 {busy
-                  ? "Running deliberation..."
+                  ? `Running deliberation (${elapsedSeconds}s)...`
                   : !user
-                    ? "Sign in to start"
+                    ? "Log in to start"
                     : "Start Tribunal →"}
               </button>
             )}
 
-            {selectedCase.is_confirmed === false ? (
+            {busy ? (
+              <p className="launch-hint">
+                Running 4 advocates → quality check → 3 independent judges. Live models may take 15–60s.
+              </p>
+            ) : selectedCase.is_confirmed === false ? (
               <p className="launch-hint">Confirm this draft passes structural checks to run.</p>
             ) : !chargeConfirmed ? (
               <p className="launch-hint">Confirm you&apos;ve reviewed the charge sheet to start.</p>

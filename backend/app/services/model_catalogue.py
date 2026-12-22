@@ -1,102 +1,99 @@
-"""Server-controlled model catalogue and courtroom mode assignment validator."""
+"""Canonical server-controlled model registry and assignment validation."""
 
 from fastapi import HTTPException, status
 
+from app.config import settings
 from app.schemas.session import (
+    ADVOCATE_ROLE_KEYS,
+    JUDGE_ROLE_KEYS,
     ROLE_KEYS_ORDERED,
     CourtroomMode,
     ModelCatalogueEntry,
     ModelCatalogueOut,
 )
 
+_DISPLAY_NAMES = {
+    "upstage/solar-mini-4-5": "Solar Mini 4.5 (Upstage)",
+    "qwen/qwen3.7-flash": "Qwen 3.7 Flash (Alibaba)",
+    "amazon/nova-lite-v1": "Nova Lite v1 (Amazon)",
+    "google/gemma-3-12b-it": "Gemma 3 12B IT (Google)",
+    "openai/gpt-6-luna": "GPT-6 Luna (OpenAI)",
+    "anthropic/claude-haiku-5.5": "Claude Haiku 5.5 (Anthropic)",
+    "google/gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite (Google)",
+}
+
 
 def get_server_model_catalogue() -> list[ModelCatalogueEntry]:
-    """Return the server-controlled model catalogue.
-
-    Includes seven distinct deterministic mock models for local development and
-    verification while live provider keys are pending.
-    """
-    return [
+    """Build the approved live registry from the server's environment config."""
+    live_ids = settings.configured_advocate_models + settings.configured_judge_models
+    ready = bool(settings.aicredits_api_key.strip())
+    entries = [
         ModelCatalogueEntry(
-            id="mock/advocate-alpha",
-            provider="mock",
-            model_name="advocate-alpha",
-            display_name="Mock Advocate Alpha",
-            is_mock=True,
-            available=True,
-            notes="Deterministic mock adapter for offline development and tests.",
-        ),
-        ModelCatalogueEntry(
-            id="mock/advocate-beta",
-            provider="mock",
-            model_name="advocate-beta",
-            display_name="Mock Advocate Beta",
-            is_mock=True,
-            available=True,
-            notes="Deterministic mock adapter for offline development and tests.",
-        ),
-        ModelCatalogueEntry(
-            id="mock/advocate-gamma",
-            provider="mock",
-            model_name="advocate-gamma",
-            display_name="Mock Advocate Gamma",
-            is_mock=True,
-            available=True,
-            notes="Deterministic mock adapter for offline development and tests.",
-        ),
-        ModelCatalogueEntry(
-            id="mock/advocate-delta",
-            provider="mock",
-            model_name="advocate-delta",
-            display_name="Mock Advocate Delta",
-            is_mock=True,
-            available=True,
-            notes="Deterministic mock adapter for offline development and tests.",
-        ),
-        ModelCatalogueEntry(
-            id="mock/judge-kant-lens",
-            provider="mock",
-            model_name="judge-kant-lens",
-            display_name="Mock Judge Kant Lens",
-            is_mock=True,
-            available=True,
-            notes="Deterministic mock adapter for offline development and tests.",
-        ),
-        ModelCatalogueEntry(
-            id="mock/judge-mill-lens",
-            provider="mock",
-            model_name="judge-mill-lens",
-            display_name="Mock Judge Mill Lens",
-            is_mock=True,
-            available=True,
-            notes="Deterministic mock adapter for offline development and tests.",
-        ),
-        ModelCatalogueEntry(
-            id="mock/judge-arendt-lens",
-            provider="mock",
-            model_name="judge-arendt-lens",
-            display_name="Mock Judge Arendt Lens",
-            is_mock=True,
-            available=True,
-            notes="Deterministic mock adapter for offline development and tests.",
-        ),
+            id=f"aicredits/{model_name}",
+            provider="aicredits",
+            model_name=model_name,
+            display_name=_DISPLAY_NAMES.get(model_name, model_name),
+            available=ready,
+            notes=(
+                "Live model via AICredits OpenAI-compatible gateway."
+                if ready
+                else "Set AICREDITS_API_KEY in .env to enable."
+            ),
+        )
+        for model_name in live_ids
     ]
+    mocks = [
+        ("mock/advocate-alpha", "advocate-alpha", "Mock Advocate Alpha"),
+        ("mock/advocate-beta", "advocate-beta", "Mock Advocate Beta"),
+        ("mock/advocate-gamma", "advocate-gamma", "Mock Advocate Gamma"),
+        ("mock/advocate-delta", "advocate-delta", "Mock Advocate Delta"),
+        ("mock/judge-kant-lens", "judge-kant-lens", "Mock Judge Kant Lens"),
+        ("mock/judge-mill-lens", "judge-mill-lens", "Mock Judge Mill Lens"),
+        ("mock/judge-arendt-lens", "judge-arendt-lens", "Mock Judge Arendt Lens"),
+    ]
+    entries.extend(
+        ModelCatalogueEntry(
+            id=model_id,
+            provider="mock",
+            model_name=model_name,
+            display_name=display_name,
+            is_mock=True,
+            available=True,
+            notes="Deterministic mock adapter for offline development and tests.",
+        )
+        for model_id, model_name, display_name in mocks
+    )
+    return entries
+
+
+def validate_model_registry() -> None:
+    """Fail startup when configured assignments do not form the expected registry."""
+    advocates = settings.configured_advocate_models
+    judges = settings.configured_judge_models
+    if len(advocates) != len(ADVOCATE_ROLE_KEYS):
+        raise ValueError("AICREDITS_ADVOCATE_MODELS must contain exactly four model IDs.")
+    if len(judges) != len(JUDGE_ROLE_KEYS):
+        raise ValueError("AICREDITS_JUDGE_MODELS must contain exactly three model IDs.")
+    configured = advocates + judges
+    if len(set(configured)) != len(ROLE_KEYS_ORDERED):
+        raise ValueError("AICredits role assignments must use seven distinct model IDs.")
+    if settings.aicredits_api_key.strip():
+        valid_names = {entry.model_name for entry in get_server_model_catalogue() if entry.provider == "aicredits"}
+        unknown = [model for model in configured if model not in valid_names]
+        if unknown:
+            raise ValueError(f"Configured model IDs are missing from the registry: {', '.join(unknown)}")
 
 
 def build_catalogue_response(
     catalogue: list[ModelCatalogueEntry] | None = None,
 ) -> ModelCatalogueOut:
-    """Summarize catalogue and whether 7 distinct models exist for Multi-Model Room."""
     entries = catalogue if catalogue is not None else get_server_model_catalogue()
     available_distinct = {entry.id for entry in entries if entry.available}
     multi_ok = len(available_distinct) >= 7
     reason = (
         "Seven distinct model identities are available."
         if multi_ok
-        else (
-            f"Multi-Model Room requires 7 distinct available model identities; "
-            f"only {len(available_distinct)} available."
-        )
+        else f"Multi-Model Room requires 7 distinct available model identities; only {len(available_distinct)} available."
     )
     return ModelCatalogueOut(
         models=entries,
@@ -111,61 +108,32 @@ def validate_and_resolve_assignments(
     single_model_id: str | None,
     catalogue: list[ModelCatalogueEntry] | None = None,
 ) -> dict[str, str]:
-    """Validate mode constraints against the server catalogue and return 7-role mapping."""
     entries = catalogue if catalogue is not None else get_server_model_catalogue()
-    available_map = {entry.id: entry for entry in entries if entry.available}
+    all_models = {entry.id: entry for entry in entries}
+    available_map = {model_id: entry for model_id, entry in all_models.items() if entry.available}
 
     if mode == CourtroomMode.SINGLE_MODEL_COURTROOM:
         chosen = single_model_id
         if chosen is None and model_assignments:
             unique_vals = set(model_assignments.values())
-            if len(unique_vals) != 1 or set(model_assignments.keys()) != set(ROLE_KEYS_ORDERED):
-                raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                    detail="Single-Model Courtroom must assign the exact same model to all seven roles.",
-                )
+            if len(unique_vals) != 1 or set(model_assignments) != set(ROLE_KEYS_ORDERED):
+                raise HTTPException(status_code=422, detail="Single-Model Courtroom must assign the exact same model to all seven roles.")
             chosen = next(iter(unique_vals))
         if not chosen:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Single-Model Courtroom requires a selected model identifier.",
-            )
+            raise HTTPException(status_code=422, detail="Single-Model Courtroom requires a selected model identifier.")
         if chosen not in available_map:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Model '{chosen}' is not in the server-approved available catalogue.",
-            )
+            reason = "unavailable" if chosen in all_models else "not in the server-approved catalogue"
+            raise HTTPException(status_code=400, detail=f"Model '{chosen}' is {reason}.")
         return {role_key: chosen for role_key in ROLE_KEYS_ORDERED}
 
-    # MULTI_MODEL_ROOM
     if len(available_map) < 7:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=(
-                f"Multi-Model Room is unavailable: requires 7 distinct available models, "
-                f"but only {len(available_map)} are available."
-            ),
-        )
-    if not model_assignments or set(model_assignments.keys()) != set(ROLE_KEYS_ORDERED):
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"Multi-Model Room requires explicit assignments for all 7 roles: {ROLE_KEYS_ORDERED}.",
-        )
-
+        raise HTTPException(status_code=400, detail=f"Multi-Model Room is unavailable: requires 7 distinct available models, but only {len(available_map)} are available.")
+    if not model_assignments or set(model_assignments) != set(ROLE_KEYS_ORDERED):
+        raise HTTPException(status_code=422, detail=f"Multi-Model Room requires explicit assignments for all 7 roles: {ROLE_KEYS_ORDERED}.")
     for role_key, model_id in model_assignments.items():
         if model_id not in available_map:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Model '{model_id}' for '{role_key}' is not in the approved available catalogue.",
-            )
-
+            reason = "configured but unavailable" if model_id in all_models else "not in the server-approved catalogue"
+            raise HTTPException(status_code=400, detail=f"Model '{model_id}' for '{role_key}' is {reason}.")
     if len(set(model_assignments.values())) != 7:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=(
-                "Multi-Model Room requires seven distinct model identities. "
-                "Duplicate model reuse is not permitted."
-            ),
-        )
-
+        raise HTTPException(status_code=400, detail="Multi-Model Room requires seven distinct model identities. Duplicate model reuse is not permitted.")
     return {role_key: model_assignments[role_key] for role_key in ROLE_KEYS_ORDERED}

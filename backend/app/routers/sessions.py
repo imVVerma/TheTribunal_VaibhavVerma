@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.dependencies.auth import get_current_user
-from app.models.entities import TribunalSession, User
+from app.models.entities import HumanJudgment, TribunalSession, User
 from app.schemas.session import (
     HumanJudgmentOut,
     HumanJudgmentRequest,
@@ -47,7 +47,14 @@ def list_my_sessions(
         .where(TribunalSession.owner_user_id == current_user.id)
         .order_by(TribunalSession.created_at.desc())
     ).all()
-    return [build_session_summary(row) for row in rows]
+    if not rows:
+        return []
+    session_ids = [r.id for r in rows]
+    judgments = db.scalars(
+        select(HumanJudgment).where(HumanJudgment.session_id.in_(session_ids))
+    ).all()
+    verdict_by_session = {j.session_id: j.verdict for j in judgments}
+    return [build_session_summary(row, verdict_by_session.get(row.id)) for row in rows]
 
 
 @router.post("", response_model=SessionDetailOut, status_code=status.HTTP_201_CREATED)

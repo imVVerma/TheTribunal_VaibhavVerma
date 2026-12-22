@@ -43,16 +43,24 @@ function formatModeLabel(mode: string): string {
   return mode === "MULTI_MODEL_ROOM" ? "Multi-Model Room" : "Single-Model Courtroom";
 }
 
+function formatModelLabel(modelId: string): string {
+  const parts = modelId.split("/");
+  if (parts.length >= 2 && (parts[0] === "aicredits" || parts[0] === "mock")) {
+    return parts.slice(1).join("/");
+  }
+  return modelId;
+}
+
 function formatSessionStatus(status: string): string {
   switch (status) {
     case "COMPLETED":
       return "Completed";
     case "PARTIAL":
-      return "Partial";
+      return "Some responses missing";
     case "BLOCKED_ADVOCATES":
-      return "Blocked";
+      return "Could not start";
     case "FAILED":
-      return "Failed";
+      return "Run failed";
     case "RUNNING_ADVOCATES":
       return "Running advocates";
     case "RUNNING_JUDGES":
@@ -176,11 +184,27 @@ export function SessionDetailView({
     session.status === "PARTIAL" ||
     session.status === "FAILED";
 
+  const totalLatencyMs = session.agent_runs.reduce((sum, r) => sum + (r.latency_ms ?? 0), 0);
+  const runsWithLatency = session.agent_runs.filter((r) => r.latency_ms !== null).length;
+  const formattedTime =
+    runsWithLatency > 0 ? `${(totalLatencyMs / 1000).toFixed(1)}s` : null;
+
+  const runsWithCost = session.agent_runs.filter((r) => r.cost_usd !== null);
+  const totalCostUsd = runsWithCost.reduce((sum, r) => sum + (r.cost_usd ?? 0), 0);
+  const formattedCost =
+    runsWithCost.length > 0
+      ? `Est. $${totalCostUsd < 0.01 ? totalCostUsd.toFixed(4) : totalCostUsd.toFixed(3)}`
+      : null;
+
   const summaryLine = [
     `${advocatesCompleted}/4 advocates`,
     `${judgesCompleted}/3 rulings`,
+    formattedTime ? `Time: ${formattedTime}` : null,
+    formattedCost ? `Cost: ${formattedCost}` : null,
     session.human_judgment ? `Your verdict: ${session.human_judgment.verdict}` : "Judgment pending",
-  ].join(" · ");
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   function toggleAdvocate(roleKey: string) {
     setExpandedAdvocates((prev) => ({ ...prev, [roleKey]: !prev[roleKey] }));
@@ -237,7 +261,7 @@ export function SessionDetailView({
         </div>
 
         <p className="micro-meta">
-          {run.role_key} · <code>{run.assigned_model}</code>
+          Model: {formatModelLabel(run.assigned_model)}
         </p>
 
         {output ? (
@@ -612,11 +636,17 @@ export function SessionDetailView({
                     {audit.usage_totals.total_output_tokens} out
                   </p>
                   <p>
-                    <strong>Reported cost:</strong> ${audit.usage_totals.total_cost_usd.toFixed(6)} (
-                    {audit.usage_totals.attempts_with_unavailable_cost} unavailable)
+                    <strong>Estimated cost (live catalog rates):</strong>{" "}
+                    {audit.usage_totals.attempts_with_unavailable_cost >= audit.usage_totals.total_attempts
+                      ? "Cost unavailable (not reported by provider)"
+                      : `$${audit.usage_totals.total_cost_usd.toFixed(6)}${
+                          audit.usage_totals.attempts_with_unavailable_cost > 0
+                            ? ` (${audit.usage_totals.attempts_with_unavailable_cost} unavailable)`
+                            : ""
+                        }`}
                   </p>
                   <p>
-                    <strong>Cumulative latency:</strong> {audit.usage_totals.total_latency_ms} ms
+                    <strong>Sum of role-call latency:</strong> {audit.usage_totals.total_latency_ms} ms
                   </p>
                 </div>
               </div>
@@ -723,7 +753,7 @@ export function SessionDetailView({
                   </div>
 
                   <p className="micro-meta">
-                    {run.role_key} · <code>{run.assigned_model}</code>
+                    Model: {formatModelLabel(run.assigned_model)}
                   </p>
 
                   {output ? (
@@ -820,10 +850,10 @@ export function SessionDetailView({
         <section className="stack-lg" aria-labelledby="compare-heading">
           <div className="presentation-banner">
             <div>
-              <span className="section-kicker">Stage 3 · Presentation Layer Only</span>
+              <span className="section-kicker">Stage 3 · Side-by-Side Summary</span>
               <h3 id="compare-heading">Compare &amp; Weigh</h3>
               <p className="muted small">
-                Side-by-side view of the already-validated agent outputs. No new AI calls, no merged verdict, and no invented links between arguments and rulings.
+                View the judges&apos; rulings and key uncertainties side by side before deciding. Nothing here is combined into a single AI verdict.
               </p>
             </div>
             <button
@@ -831,7 +861,7 @@ export function SessionDetailView({
               className="btn btn-secondary btn-sm"
               onClick={() => setShowSheet(true)}
             >
-              Inspect Facts &amp; Boundaries
+              View Case Facts &amp; Rules
             </button>
           </div>
 
@@ -1062,6 +1092,11 @@ export function SessionDetailView({
                       </label>
                     ))}
                   </fieldset>
+                  <p className="micro-meta">
+                    <strong>JUSTIFIED:</strong> The decision was reasonable given what was known ·{" "}
+                    <strong>NOT JUSTIFIED:</strong> It went too far or lacked sufficient basis ·{" "}
+                    <strong>UNDECIDED:</strong> More evidence or reflection is needed.
+                  </p>
 
                   <div className="field">
                     <label htmlFor="human-reasoning">Your reasoning (optional)</label>
