@@ -1,6 +1,18 @@
-"""7-role Tribunal deliberation orchestrator with strict isolation and validation barriers."""
+"""7-role Tribunal deliberation orchestrator with strict isolation and validation barriers.
+
+Concurrency note (2026-12-22):
+    In the 14-run Latin-Square benchmark (`audit-champaklal-benchmark.md`), sequential
+    execution caused Multi-Model wall time (54.9-67.5s) to equal the sum of all 7 HTTP
+    calls. Because the 4 advocates are strictly isolated from one another and the 3 judges
+    are strictly isolated from one another, `_execute_stage_parallel()` runs pending role
+    HTTP calls concurrently within each stage via `ThreadPoolExecutor` while keeping:
+      - zero SQLAlchemy `Session` access inside worker threads (all DB writes and validation
+        stay on the main thread in deterministic role order), and
+      - the mandatory advocate validation barrier between Phase 1 and Phase 2 intact.
+"""
 
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import json
 from typing import Any
@@ -196,15 +208,13 @@ def _provider_from_model_id(model_id: str) -> str:
     return "unknown"
 
 
-def _execute_role_attempt(
+def _prepare_role_attempt(
     db: Session,
     session: TribunalSession,
     run: AgentRun,
-    current_user: User,
     validated_advocates: list[dict[str, Any]] | None,
-    provider_resolver: ProviderResolver,
-) -> AgentRunAttempt:
-    """Execute one isolated provider call, validate output, and record attempt + usage."""
+) -> tuple[AgentRunAttempt, ProviderCallRequest]:
+    """Prepare DB attempt record and pure-data ProviderCallRequest on the main thread."""
     adv_map, judge_map, adv_version, judge_version = _load_role_maps(session.case_snapshot)
 
     if run.role_type == "ADVOCATE":
@@ -255,20 +265,54 @@ def _execute_role_attempt(
     db.add(attempt)
     db.flush()
 
+    call_request = ProviderCallRequest(
+        provider=provider_name,
+        model_id=run.assigned_model,
+        role_key=run.role_key,
+        role_type=run.role_type,
+        system_prompt=system_prompt,
+        user_prompt=user_prompt,
+        case_snapshot=session.case_snapshot,
+        role_profile_summary=profile_summary,
+    )
+    return attempt, call_request
+
+
+def _invoke_provider_isolated(
+    call_request: ProviderCallRequest,
+    provider_resolver: ProviderResolver,
+) -> tuple[Any | None, Exception | None]:
+    """Run one provider HTTP call without touching SQLAlchemy state (thread-safe)."""
     try:
-        adapter = provider_resolver(provider_name)
-        call_result = adapter.call_role(
-            ProviderCallRequest(
-                provider=provider_name,
-                model_id=run.assigned_model,
-                role_key=run.role_key,
-                role_type=run.role_type,
-                system_prompt=system_prompt,
-                user_prompt=user_prompt,
-                case_snapshot=session.case_snapshot,
-                role_profile_summary=profile_summary,
-            )
-        )
+        adapter = provider_resolver(call_request.provider)
+        return adapter.call_role(call_request), None
+    except Exception as exc:  # pragma: no cover - captured and classified on main thread
+        return None, exc
+
+
+def _finalize_role_attempt(
+    db: Session,
+    session: TribunalSession,
+    run: AgentRun,
+    attempt: AgentRunAttempt,
+    current_user: User,
+    call_result: Any | None,
+    call_error: Exception | None,
+) -> AgentRunAttempt:
+    """Validate provider outcome and persist usage + audit records on the main thread."""
+    if call_error is not None:
+        if isinstance(call_error, ProviderExecutionError):
+            attempt.status = RoleRunStatus.FAILED.value
+            attempt.error_category = call_error.category
+            attempt.error_message = call_error.message
+            run.status = RoleRunStatus.FAILED.value
+        else:
+            attempt.status = RoleRunStatus.FAILED.value
+            attempt.error_category = "PROVIDER_UNEXPECTED_ERROR"
+            attempt.error_message = str(call_error)[:500]
+            run.status = RoleRunStatus.FAILED.value
+    else:
+        assert call_result is not None
         attempt.model_id = call_result.model_id
         attempt.raw_output = call_result.raw_output
         attempt.input_tokens = call_result.input_tokens
@@ -303,17 +347,6 @@ def _execute_role_attempt(
                 attempt.error_message = "Output failed required role schema validation."
                 attempt.validation_errors = err_msgs
                 run.status = RoleRunStatus.INVALID_OUTPUT.value
-
-    except ProviderExecutionError as exc:
-        attempt.status = RoleRunStatus.FAILED.value
-        attempt.error_category = exc.category
-        attempt.error_message = exc.message
-        run.status = RoleRunStatus.FAILED.value
-    except Exception as exc:  # pragma: no cover - defensive guard
-        attempt.status = RoleRunStatus.FAILED.value
-        attempt.error_category = "PROVIDER_UNEXPECTED_ERROR"
-        attempt.error_message = str(exc)[:500]
-        run.status = RoleRunStatus.FAILED.value
 
     attempt.finished_at = datetime.now(timezone.utc)
 
@@ -351,6 +384,66 @@ def _execute_role_attempt(
         )
     )
     return attempt
+
+
+def _execute_role_attempt(
+    db: Session,
+    session: TribunalSession,
+    run: AgentRun,
+    current_user: User,
+    validated_advocates: list[dict[str, Any]] | None,
+    provider_resolver: ProviderResolver,
+) -> AgentRunAttempt:
+    """Execute one isolated provider call, validate output, and record attempt + usage."""
+    attempt, call_request = _prepare_role_attempt(db, session, run, validated_advocates)
+    call_result, call_error = _invoke_provider_isolated(call_request, provider_resolver)
+    return _finalize_role_attempt(db, session, run, attempt, current_user, call_result, call_error)
+
+
+def _execute_stage_parallel(
+    db: Session,
+    session: TribunalSession,
+    pending_runs: list[AgentRun],
+    current_user: User,
+    validated_advocates: list[dict[str, Any]] | None,
+    provider_resolver: ProviderResolver,
+) -> None:
+    """Run isolated provider calls for one stage concurrently; keep DB writes single-threaded.
+
+    Rationale:
+        In sequential mode, Multi-Model wall time is the sum of all 7 role calls (~55-67.5s
+        in `audit-champaklal-benchmark.md`). Roles within a single stage (4 advocates or
+        3 judges) have zero data dependencies on one another, so executing only the HTTP
+        I/O in `ThreadPoolExecutor` cuts wall time toward `max(stage latencies)` while
+        preserving SQLite/SQLAlchemy thread safety and deterministic audit ordering.
+    """
+    if not pending_runs:
+        return
+    if len(pending_runs) == 1:
+        _execute_role_attempt(
+            db=db,
+            session=session,
+            run=pending_runs[0],
+            current_user=current_user,
+            validated_advocates=validated_advocates,
+            provider_resolver=provider_resolver,
+        )
+        return
+
+    prepared: list[tuple[AgentRun, AgentRunAttempt, ProviderCallRequest]] = []
+    for run in pending_runs:
+        attempt, call_request = _prepare_role_attempt(db, session, run, validated_advocates)
+        prepared.append((run, attempt, call_request))
+
+    with ThreadPoolExecutor(max_workers=len(prepared)) as executor:
+        futures = [
+            executor.submit(_invoke_provider_isolated, call_request, provider_resolver)
+            for _, _, call_request in prepared
+        ]
+        outcomes = [future.result() for future in futures]
+
+    for (run, attempt, _), (call_result, call_error) in zip(prepared, outcomes, strict=True):
+        _finalize_role_attempt(db, session, run, attempt, current_user, call_result, call_error)
 
 
 def _get_session_runs(db: Session, session_id: str) -> dict[str, AgentRun]:
@@ -403,17 +496,19 @@ def _run_judges_stage(
         )
     )
 
-    for key in JUDGE_ROLE_KEYS:
-        run = runs_by_key[key]
-        if run.status != RoleRunStatus.COMPLETED.value:
-            _execute_role_attempt(
-                db=db,
-                session=session,
-                run=run,
-                current_user=current_user,
-                validated_advocates=validated_advocates,
-                provider_resolver=provider_resolver,
-            )
+    pending_judges = [
+        runs_by_key[key]
+        for key in JUDGE_ROLE_KEYS
+        if runs_by_key[key].status != RoleRunStatus.COMPLETED.value
+    ]
+    _execute_stage_parallel(
+        db=db,
+        session=session,
+        pending_runs=pending_judges,
+        current_user=current_user,
+        validated_advocates=validated_advocates,
+        provider_resolver=provider_resolver,
+    )
 
     _update_final_session_status(db, session, runs_by_key, current_user)
 
@@ -480,17 +575,19 @@ def start_tribunal_session(
         )
     )
 
-    for key in ADVOCATE_ROLE_KEYS:
-        run = runs_by_key[key]
-        if run.status != RoleRunStatus.COMPLETED.value:
-            _execute_role_attempt(
-                db=db,
-                session=session,
-                run=run,
-                current_user=current_user,
-                validated_advocates=None,
-                provider_resolver=provider_resolver,
-            )
+    pending_advocates = [
+        runs_by_key[key]
+        for key in ADVOCATE_ROLE_KEYS
+        if runs_by_key[key].status != RoleRunStatus.COMPLETED.value
+    ]
+    _execute_stage_parallel(
+        db=db,
+        session=session,
+        pending_runs=pending_advocates,
+        current_user=current_user,
+        validated_advocates=None,
+        provider_resolver=provider_resolver,
+    )
 
     validated_advocates = _collect_validated_advocates(db, runs_by_key)
     if validated_advocates is None:

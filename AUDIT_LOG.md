@@ -247,3 +247,11 @@ This file preserves the engineering audit trail linking **Intent → Specificati
   - `LandingView.tsx`: plain-language copy pass replacing legal/technical jargon.
   - `frontend/index.html`: inline SVG favicon (eliminates console `404`).
 - **Verification:** Backend `pytest` + frontend `vitest` + `tsc -b && vite build` executed prior to commit.
+
+## Turn — Model Swap, Stage Parallelization & `BUDGET.md` Update (`expt-vaibhav`, 2026-12-22)
+
+- **Benchmark basis:** 14-run Latin-Square on `USR-D9A68462` (`92` live calls, `189,437` in / `78,098` out tokens, **`$0.049408` / ~₹4.57**; `33/33` completed judge rulings unanimously `NOT JUSTIFIED`).
+- **Model swap (`.env`, `.env.example`):** Replaced `upstage/solar-mini-4-5` (**2/11 = 18.2%** 4-item schema failures causing `S1` & `M7` blocks) with **`openai/gpt-4o-mini`** (`$0.15 / $0.60` per 1M tokens, verified live at `1.92s` / ₹0.0041 probe cost vs `gpt-4.1-mini` at `2.4×` cost).
+- **Stage parallelization (`backend/app/services/orchestrator.py`):** Added `_execute_stage_parallel()` using `ThreadPoolExecutor` for isolated Phase 1 (4 advocates) and Phase 2 (3 judges) HTTP calls to cut Multi-Model wall time (`54.9–67.5s` sequential sum → `max(adv) + max(judge)`). All SQLAlchemy `Session` access, validation, and audit writes stay single-threaded on the main thread in deterministic role order; the advocate validation barrier remains strictly enforced. Rationale documented directly in module/function docstrings.
+- **Budget updated (`BUDGET.md`):** Recorded live AICredits `/v1/models` pricing, 14-run benchmark table, per-model averages, running totals, and 2026-12-22 change notes (`94` total calls including 2 swap probes ≈ **`$0.049558` / ~₹4.58**).
+- **Detailed report:** `audit-observations-and-decisions.md` (gitignored).
