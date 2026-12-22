@@ -147,6 +147,9 @@ class AICreditsProviderAdapter:
     """OpenAI-compatible HTTP adapter for https://api.aicredits.in/v1."""
 
     _TRANSIENT_STATUSES = {502, 503, 504}
+    _PRICING_TTL_SECONDS = 6 * 3600
+    _pricing_cache: dict[str, tuple[float, float]] = {}
+    _pricing_loaded_at: float = 0.0
 
     def __init__(
         self,
@@ -161,6 +164,39 @@ class AICreditsProviderAdapter:
         self._timeout = timeout_seconds
         self._max_transient_retries = max_transient_retries
         self._base_backoff_seconds = base_backoff_seconds
+
+    def _get_token_rates_usd(self, model_id: str) -> tuple[float, float] | None:
+        """Fetch and cache (input_cost_per_token, output_cost_per_token) from GET /v1/models."""
+        now = time.time()
+        if not self._pricing_cache or (now - self._pricing_loaded_at) > self._PRICING_TTL_SECONDS:
+            try:
+                with httpx.Client(timeout=10.0) as client:
+                    resp = client.get(
+                        f"{self._base_url}/models",
+                        headers={"Authorization": f"Bearer {self._api_key}"},
+                    )
+                if resp.status_code == 200:
+                    models = resp.json().get("data", [])
+                    fresh: dict[str, tuple[float, float]] = {}
+                    for m in models:
+                        mid = m.get("id")
+                        cin = m.get("input_cost_per_token")
+                        cout = m.get("output_cost_per_token")
+                        if (
+                            isinstance(mid, str)
+                            and isinstance(cin, (int, float))
+                            and isinstance(cout, (int, float))
+                        ):
+                            fresh[mid] = (float(cin), float(cout))
+                    if fresh:
+                        type(self)._pricing_cache = fresh
+                        type(self)._pricing_loaded_at = now
+            except Exception:
+                # Never fail a deliberation call just because pricing metadata couldn't refresh.
+                pass
+
+        slug = model_id.split("/", 1)[1] if model_id.startswith("aicredits/") else model_id
+        return self._pricing_cache.get(slug)
 
     def call_role(self, request: ProviderCallRequest) -> ProviderCallResult:
         if not self._api_key:
@@ -262,14 +298,22 @@ class AICreditsProviderAdapter:
         usage = data.get("usage") if isinstance(data, dict) else None
         in_tokens = usage.get("prompt_tokens") if isinstance(usage, dict) else None
         out_tokens = usage.get("completion_tokens") if isinstance(usage, dict) else None
+        prompt_tok = in_tokens if isinstance(in_tokens, int) else None
+        completion_tok = out_tokens if isinstance(out_tokens, int) else None
+
+        cost_usd: float | None = None
+        if prompt_tok is not None and completion_tok is not None:
+            rates = self._get_token_rates_usd(actual_model_id) or self._get_token_rates_usd(request.model_id)
+            if rates is not None:
+                cost_usd = round(prompt_tok * rates[0] + completion_tok * rates[1], 8)
 
         return ProviderCallResult(
             raw_output=raw_content,
             provider="aicredits",
             model_id=actual_model_id,
-            input_tokens=in_tokens if isinstance(in_tokens, int) else None,
-            output_tokens=out_tokens if isinstance(out_tokens, int) else None,
-            cost_usd=None,
+            input_tokens=prompt_tok,
+            output_tokens=completion_tok,
+            cost_usd=cost_usd,
             latency_ms=latency_ms,
         )
 

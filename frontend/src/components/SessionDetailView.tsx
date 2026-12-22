@@ -184,11 +184,27 @@ export function SessionDetailView({
     session.status === "PARTIAL" ||
     session.status === "FAILED";
 
+  const totalLatencyMs = session.agent_runs.reduce((sum, r) => sum + (r.latency_ms ?? 0), 0);
+  const runsWithLatency = session.agent_runs.filter((r) => r.latency_ms !== null).length;
+  const formattedTime =
+    runsWithLatency > 0 ? `${(totalLatencyMs / 1000).toFixed(1)}s` : null;
+
+  const runsWithCost = session.agent_runs.filter((r) => r.cost_usd !== null);
+  const totalCostUsd = runsWithCost.reduce((sum, r) => sum + (r.cost_usd ?? 0), 0);
+  const formattedCost =
+    runsWithCost.length > 0
+      ? `Est. $${totalCostUsd < 0.01 ? totalCostUsd.toFixed(4) : totalCostUsd.toFixed(3)}`
+      : null;
+
   const summaryLine = [
     `${advocatesCompleted}/4 advocates`,
     `${judgesCompleted}/3 rulings`,
+    formattedTime ? `Time: ${formattedTime}` : null,
+    formattedCost ? `Cost: ${formattedCost}` : null,
     session.human_judgment ? `Your verdict: ${session.human_judgment.verdict}` : "Judgment pending",
-  ].join(" · ");
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   function toggleAdvocate(roleKey: string) {
     setExpandedAdvocates((prev) => ({ ...prev, [roleKey]: !prev[roleKey] }));
@@ -620,10 +636,14 @@ export function SessionDetailView({
                     {audit.usage_totals.total_output_tokens} out
                   </p>
                   <p>
-                    <strong>Reported cost:</strong>{" "}
+                    <strong>Estimated cost (live catalog rates):</strong>{" "}
                     {audit.usage_totals.attempts_with_unavailable_cost >= audit.usage_totals.total_attempts
                       ? "Cost unavailable (not reported by provider)"
-                      : `$${audit.usage_totals.total_cost_usd.toFixed(6)} (${audit.usage_totals.attempts_with_unavailable_cost} unavailable)`}
+                      : `$${audit.usage_totals.total_cost_usd.toFixed(6)}${
+                          audit.usage_totals.attempts_with_unavailable_cost > 0
+                            ? ` (${audit.usage_totals.attempts_with_unavailable_cost} unavailable)`
+                            : ""
+                        }`}
                   </p>
                   <p>
                     <strong>Sum of role-call latency:</strong> {audit.usage_totals.total_latency_ms} ms
