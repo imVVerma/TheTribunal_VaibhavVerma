@@ -60,57 +60,68 @@ export function AuthPanel({ user, initialMode = "login", onAuthChange }: AuthPan
 
   if (user) {
     return (
-      <section className="card" aria-labelledby="account-heading">
+      <section className="card auth-card stack" aria-labelledby="account-heading">
         <h2 id="account-heading">Account</h2>
         <p>
-          Signed in as <strong>{user.display_name}</strong> ({user.email}).
+          Logged in as <strong>{user.display_name}</strong> ({user.email}).
         </p>
-        <p className="muted">
-          Your custom cases, Tribunal sessions, and personal judgments are private to your account.
+        <p className="muted small">
+          Your custom cases, sessions, and personal judgments stay private to your account.
         </p>
         {error && (
           <div className="alert alert-error" role="alert">
             {error}
           </div>
         )}
-        <button type="button" className="btn btn-secondary" onClick={handleLogout} disabled={submitting}>
-          {submitting ? "Signing out..." : "Log out"}
-        </button>
+        <div>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={handleLogout}
+            disabled={submitting}
+          >
+            {submitting ? "Logging out..." : "Log out"}
+          </button>
+        </div>
       </section>
     );
   }
 
   return (
-    <section className="card auth-card" aria-labelledby="auth-heading">
-      <h2 id="auth-heading">{mode === "login" ? "Sign in" : "Create an account"}</h2>
-      <p className="muted">
-        Sign in to create custom cases, duplicate prepared cases, start deliberations, and save your judgments.
-      </p>
+    <section className="card auth-card stack" aria-labelledby="auth-heading">
+      <div>
+        <h2 id="auth-heading">{mode === "login" ? "Log in" : "Create an account"}</h2>
+        <p className="muted small" style={{ margin: "0.25rem 0 0" }}>
+          {mode === "login"
+            ? "Log in to open your cases, run deliberations, and review saved judgments."
+            : "Sign up to save custom cases, run deliberations, and record your own judgments."}
+        </p>
+      </div>
 
-      <div className="tab-row" role="tablist" aria-label="Authentication mode">
+      <div className="segmented-tabs" role="tablist" aria-label="Authentication mode">
         <button
           type="button"
           role="tab"
           aria-selected={mode === "login"}
-          className={`btn btn-tab ${mode === "login" ? "is-active" : ""}`}
+          className={`segmented-tab ${mode === "login" ? "is-active" : ""}`}
           onClick={() => {
             setMode("login");
             setError(null);
           }}
         >
-          Sign in
+          Log in
         </button>
         <button
           type="button"
           role="tab"
           aria-selected={mode === "register"}
-          className={`btn btn-tab ${mode === "register" ? "is-active" : ""}`}
+          className={`segmented-tab ${mode === "register" ? "is-active" : ""}`}
           onClick={() => {
             setMode("register");
             setError(null);
           }}
         >
-          Register
+          Sign up
         </button>
       </div>
 
@@ -163,22 +174,25 @@ export function AuthPanel({ user, initialMode = "login", onAuthChange }: AuthPan
 
         {mode === "register" && (
           <div className="field">
-            <label htmlFor="auth-invite">Invite code (if required)</label>
+            <label htmlFor="auth-invite">
+              Invite code <span className="muted small">(optional)</span>
+            </label>
             <input
               id="auth-invite"
               type="text"
+              placeholder="Leave blank unless you were given a code"
               value={inviteCode}
               onChange={(e) => setInviteCode(e.target.value)}
             />
           </div>
         )}
 
-        <button type="submit" className="btn btn-primary" disabled={submitting}>
+        <button type="submit" className="btn btn-primary btn-block" disabled={submitting}>
           {submitting
             ? "Submitting..."
             : mode === "login"
-              ? "Sign in"
-              : "Register account"}
+              ? "Log in"
+              : "Sign up"}
         </button>
       </form>
     </section>

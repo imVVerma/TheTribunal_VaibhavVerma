@@ -232,3 +232,18 @@ This file preserves the engineering audit trail linking **Intent → Specificati
 - **Decisions / Spec updates:** <Any updates to SPEC.md, CONTEXT.md, ARCHITECTURE.md, or BUDGET.md>
 - **Post-turn commit:** <commit hash and summary>
 ```
+
+
+## Turn — Live AICredits Integration, 6-Audit Synthesis & Polish (`expt-vaibhav`, 2026-12-22)
+
+- **AICredits gateway wired (`providers.py`, `model_catalogue.py`, `config.py`):** OpenAI-compatible HTTP adapter for `https://api.aicredits.in/v1` with bounded exponential backoff (`502`/`503`/`504`/timeouts, max 2 retries), actual returned model ID preservation (`attempt.model_id`), and 7 live models alongside 7 offline mock models.
+- **Prompt constraint tightened (`prompts.py`):** Added explicit `EXACTLY 3 items` instruction for advocate `argument` array, resolving `upstage/solar-mini-4-5` `INVALID_OUTPUT` on first retry.
+- **Audits recorded:** `audit-antigravity.md`, `audit-antigravity-v2.md`, `audit-antigravity-v3.md`, `audit-codex.md`, `audit-codex-v2.md`, `audit-codex-v3.md`.
+- **Synthesis fixes applied:**
+  - `SessionSummary.human_verdict` returned from `/api/sessions` and shown in `SessionsListView.tsx` alongside plain-language statuses (`Some responses missing`, `Could not start`, `Run failed`).
+  - `SessionDetailView.tsx`: replaced misleading `$0.000000 (7 unavailable)` with `Cost unavailable (not reported by provider)`, labeled `Sum of role-call latency`, stripped `aicredits/`/`mock/` prefixes on primary cards, simplified `Compare & Weigh` labels, and added plain-language verdict definitions in Stage 4.
+  - `AuthPanel.tsx` & `index.css`: segmented `Log in / Sign up` tabs with proper spacing, fixed Register subtitle, consistent naming, and optional invite-code helper text.
+  - `CaseLibraryView.tsx`: live elapsed timer + stage hint while deliberation runs; renamed `Duplicate` to `Make copy` with tooltip.
+  - `LandingView.tsx`: plain-language copy pass replacing legal/technical jargon.
+  - `frontend/index.html`: inline SVG favicon (eliminates console `404`).
+- **Verification:** Backend `pytest` + frontend `vitest` + `tsc -b && vite build` executed prior to commit.

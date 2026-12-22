@@ -85,7 +85,9 @@ def build_advocate_prompt(
         '  "strongest_point_answer": "direct answer to that counterargument",\n'
         '  "doubt": "one unclear fact or what-if that could change the outcome",\n'
         '  "closing": "closing statement of 120 words or fewer"\n'
-        "}"
+        "}\n"
+        "STRICT CONSTRAINTS: The 'argument' array MUST contain EXACTLY 3 string items (not 2, not 4). "
+        "'closing' MUST be 120 words or fewer. Return ONLY raw JSON with no surrounding commentary."
     )
     return system_prompt, user_prompt
 

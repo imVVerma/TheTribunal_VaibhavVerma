@@ -269,6 +269,7 @@ def _execute_role_attempt(
                 role_profile_summary=profile_summary,
             )
         )
+        attempt.model_id = call_result.model_id
         attempt.raw_output = call_result.raw_output
         attempt.input_tokens = call_result.input_tokens
         attempt.output_tokens = call_result.output_tokens
@@ -663,7 +664,9 @@ def record_human_judgment(
     )
 
 
-def build_session_summary(session: TribunalSession) -> SessionSummary:
+def build_session_summary(
+    session: TribunalSession, human_verdict: str | None = None
+) -> SessionSummary:
     """Convert a TribunalSession row into a SessionSummary."""
     return SessionSummary(
         id=session.id,
@@ -673,6 +676,7 @@ def build_session_summary(session: TribunalSession) -> SessionSummary:
         case_version=session.case_version,
         mode=session.mode,
         status=session.status,
+        human_verdict=human_verdict,
         created_at=session.created_at,
     )
 

@@ -12,25 +12,25 @@ const PIPELINE_STEPS = [
     step: "01",
     title: "Four Isolated Advocates",
     description:
-      "Four role-specific advocates receive the exact same structured charge sheet and argue independently—never seeing each other's drafts.",
+      "Two voices argue for the decision and two argue against it using the exact same case facts—never seeing each other's drafts.",
   },
   {
     step: "02",
-    title: "Validation Barrier",
+    title: "Quality Check",
     description:
-      "Every advocate submission must pass strict schema checks before deliberation proceeds. Errors stay explicit and are never silently skipped.",
+      "Each argument must meet a clear format before judges begin. If a response fails or breaks, it is shown openly—never silently skipped.",
   },
   {
     step: "03",
     title: "Three Independent Judges",
     description:
-      "Three judges examine the charge sheet plus all four validated briefs under distinct lenses. Rulings are shown side by side—never averaged or tallied.",
+      "Three judges weigh the facts and all four arguments from different ethical viewpoints. Their verdicts stay side by side—never merged.",
   },
   {
     step: "04",
-    title: "Human Final Judgment",
+    title: "Your Final Judgment",
     description:
-      "You weigh the arguments, record JUSTIFIED, NOT JUSTIFIED, or UNDECIDED with your own reasoning, and keep a full audit trail.",
+      "Compare the reasoning, check the facts, and record JUSTIFIED, NOT JUSTIFIED, or UNDECIDED in your own words.",
   },
 ];
 
@@ -48,9 +48,9 @@ export function LandingView({
           Test hard decisions in a courtroom built for clarity, not consensus.
         </h2>
         <p className="hero-copy">
-          The Tribunal puts a structured charge sheet before seven independent AI role executions—four
-          advocates and three judges—with strict isolation barriers, explicit failure states, and no
-          combined AI verdict. You always make the final call.
+          The Tribunal presents a dilemma to seven independent AI voices—four advocates (two on each
+          side) and three judges with different ethical viewpoints. Rulings are never combined into
+          a single AI verdict. You always make the final call.
         </p>
 
         <div className="hero-actions">
@@ -95,16 +95,16 @@ export function LandingView({
             <span className="badge">Mode A</span>
             <h4>Single-Model Courtroom</h4>
             <p className="muted">
-              One model identity executes all seven roles in separate, isolated API calls. Useful
-              for testing how role prompting alone shapes deliberation.
+              One AI model plays all seven roles in separate, isolated calls. Useful for seeing how
+              different viewpoints emerge from the same model.
             </p>
           </article>
           <article className="feature-mode-card">
             <span className="badge">Mode B</span>
             <h4>Multi-Model Room</h4>
             <p className="muted">
-              Seven distinct model identities—one per advocate and judge—deliberate on the same
-              charge sheet under identical validation rules.
+              Seven different AI models—one for each advocate and judge—examine the exact same case
+              facts under identical rules.
             </p>
           </article>
         </div>

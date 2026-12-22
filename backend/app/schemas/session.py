@@ -153,6 +153,7 @@ class SessionSummary(BaseModel):
     case_version: str
     mode: str
     status: str
+    human_verdict: str | None = None
     created_at: datetime
 
 

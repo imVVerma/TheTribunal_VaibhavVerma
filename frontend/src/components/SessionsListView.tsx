@@ -21,11 +21,11 @@ function formatStatus(status: string): string {
     case "COMPLETED":
       return "Completed";
     case "PARTIAL":
-      return "Partial";
+      return "Some responses missing";
     case "BLOCKED_ADVOCATES":
-      return "Blocked";
+      return "Could not start";
     case "FAILED":
-      return "Failed";
+      return "Run failed";
     default:
       return status;
   }
@@ -48,9 +48,9 @@ export function SessionsListView({
     return (
       <section className="card">
         <h2>My sessions</h2>
-        <p>Sign in to view your past Tribunal deliberations and saved judgments.</p>
+        <p>Log in to view your past Tribunal deliberations and saved judgments.</p>
         <button type="button" className="btn btn-primary" onClick={onRequireAuth}>
-          Sign in
+          Log in
         </button>
       </section>
     );
@@ -124,6 +124,11 @@ export function SessionsListView({
                     </>
                   ) : (
                     <>
+                      {item.human_verdict && (
+                        <span className="badge badge-base">
+                          You: {item.human_verdict}
+                        </span>
+                      )}
                       <span
                         className={`badge ${
                           item.status === "COMPLETED"

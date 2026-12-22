@@ -16,11 +16,13 @@ from app.routers import sessions as sessions_router
 from app.schemas.case import JudgeProfileSet
 from app.services.data_loader import get_judge_profile_set
 from app.services.seeder import seed_prepared_cases
+from app.services.model_catalogue import validate_model_registry
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """Initialize schema in non-production environments and seed prepared cases."""
+    validate_model_registry()
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
